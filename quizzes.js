@@ -32,7 +32,7 @@
    if(el){el.addEventListener(q.video?'loadeddata':'load',ready,{once:true});el.addEventListener('error',failed,{once:true});if(q.video?el.readyState>=2:el.complete&&el.naturalWidth>0)ready();else if(q.video?el.error:el.complete)failed();}
  }
  function setBank(s){const all=data[s.key==='categories'?'categories':'priority'];s.bank=s.wrongOnly?all.filter(q=>saved[s.key]?.[q.id]?.last===false):all;s.index=0;reset(s);}
- async function load(s){s.section.innerHTML='<p role="status">Зареждам въпросите…</p>';try{pending||=(async()=>{const r=await fetch('questions.json');if(!r.ok)throw Error();return r.json();})();data=await pending;setBank(s);}catch{pending=null;s.section.innerHTML='<p>Въпросите не се заредиха.</p><button class="btn" data-quiz="retry">Опитай пак</button>';}}
+ async function load(s){s.section.innerHTML='<p role="status">Зареждам въпросите…</p>';try{pending||=(async()=>{const r=await fetch('questions.json');if(!r.ok)throw Error();const j=await r.json();return window.PRCorrections?window.PRCorrections.applyQuestions(j):j;})();data=await pending;setBank(s);}catch{pending=null;s.section.innerHTML='<p>Въпросите не се заредиха.</p><button class="btn" data-quiz="retry">Опитай пак</button>';}}
  function draw(s){
    if(!s.bank)return;const q=s.bank[s.index],h=saved[s.key]||{},done=Object.keys(h).length;
    let html='<div class="quiz-toolbar"><b>'+s.title+'</b><span class="quiz-clock">'+timer(s.elapsed)+'</span><button class="chip" data-quiz="stats" aria-label="Статистика за '+s.title+'">▥ '+done+'</button><button class="chip" data-quiz="wrong" aria-pressed="'+s.wrongOnly+'">'+(s.wrongOnly?'Всички':'Грешките')+'</button></div>';

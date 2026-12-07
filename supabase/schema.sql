@@ -1,0 +1,107 @@
+-- Тренажор „Предимство“ – база данни в Supabase.
+-- Пуска се веднъж: Supabase → SQL Editor → New query → постави целия файл → Run.
+-- Безопасно е да се пусне повторно (create ... if not exists / or replace).
+--
+-- Роли: student (по подразбиране), teacher (учител), admin (администратор).
+-- Учител и администратор могат да коригират отговори; само администраторът сменя роли.
+
+-- 1. Профили -------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null default '',
+  role text not null default 'student' check (role in ('student','teacher','admin')),
+  created_at timestamptz not null default now()
+);
+
+-- Нов акаунт → профил с името от регистрацията и роля „курсист“.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, display_name)
+  values (new.id, coalesce(nullif(trim(new.raw_user_meta_data->>'display_name'), ''), split_part(new.email, '@', 1)))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Помощни проверки (security definer, за да не се зацикли RLS).
+create or replace function public.my_role() returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.profiles where id = auth.uid()
+$$;
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.my_role() in ('teacher','admin'), false)
+$$;
+
+alter table public.profiles enable row level security;
+drop policy if exists "profiles: read own or staff" on public.profiles;
+create policy "profiles: read own or staff" on public.profiles for select
+  using (id = auth.uid() or public.is_staff());
+-- Всеки сменя само името си; ролята не може да се пипа директно.
+revoke update on public.profiles from authenticated, anon;
+grant update (display_name) on public.profiles to authenticated;
+drop policy if exists "profiles: update own name" on public.profiles;
+create policy "profiles: update own name" on public.profiles for update
+  using (id = auth.uid()) with check (id = auth.uid());
+
+-- Смяна на роля – само от администратор.
+create or replace function public.set_role(target uuid, new_role text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Само администраторът сменя роли';
+  end if;
+  if new_role not in ('student','teacher','admin') then
+    raise exception 'Непозната роля %', new_role;
+  end if;
+  update public.profiles set role = new_role where id = target;
+end $$;
+revoke execute on function public.set_role(uuid, text) from anon;
+
+-- 2. Прогрес (резултати на всеки курсист) --------------------------------
+create table if not exists public.progress (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.progress enable row level security;
+drop policy if exists "progress: own read" on public.progress;
+create policy "progress: own read" on public.progress for select
+  using (user_id = auth.uid() or public.is_staff());
+drop policy if exists "progress: own insert" on public.progress;
+create policy "progress: own insert" on public.progress for insert
+  with check (user_id = auth.uid());
+drop policy if exists "progress: own update" on public.progress;
+create policy "progress: own update" on public.progress for update
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- 3. Корекции на отговори (само добавяне – историята не се губи) -----------
+-- kind: 'worksheet' (ключ на схема от курса) или 'question' (изпитен въпрос).
+-- value: {"key":"4,10,9 … 5,11"} или {"correct":[0,2]}; null = върни оригинала.
+create table if not exists public.corrections (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('worksheet','question')),
+  item_id text not null,
+  value jsonb,
+  note text not null default '',
+  author uuid not null default auth.uid() references auth.users(id),
+  author_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists corrections_item on public.corrections (kind, item_id, created_at desc);
+alter table public.corrections enable row level security;
+-- Всички (и гостите) четат – така корекцията важи за всеки курсист.
+drop policy if exists "corrections: read all" on public.corrections;
+create policy "corrections: read all" on public.corrections for select using (true);
+drop policy if exists "corrections: staff insert" on public.corrections;
+create policy "corrections: staff insert" on public.corrections for insert
+  with check (public.is_staff() and author = auth.uid());
+-- Няма update/delete: грешна корекция се поправя с нова.
+
+grant select on public.corrections to anon, authenticated;
+grant insert on public.corrections to authenticated;
+grant select, insert, update on public.progress to authenticated;
+grant select on public.profiles to authenticated;
