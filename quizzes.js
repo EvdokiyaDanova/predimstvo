@@ -5,24 +5,23 @@
  let data,pending;const states={};let saved={};try{saved=JSON.parse(localStorage.getItem('priority-quiz-v1')||'{}')}catch{}
  const persist=()=>{try{localStorage.setItem('priority-quiz-v1',JSON.stringify(saved))}catch{}};
  const modal=document.createElement('dialog');modal.className='pt-dlg quiz-dialog';document.body.append(modal);
- const timer=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
  for(const [key,title,icon]of [['categories','Категории','▤'],['priority-questions','Предимство','◇']]){
    const section=document.createElement('section');section.id='v-'+key;section.className='quiz-screen';section.hidden=true;$('main').append(section);
    const nav=document.createElement('button');nav.dataset.tab=key;nav.innerHTML='<span class="ti">'+icon+'</span>'+title;$('.tabbar').append(nav);
-   const s=states[key]={key,title,section,bank:null,index:0,selected:new Set(),checked:false,elapsed:0,wrongOnly:false,session:0};
+   const s=states[key]={key,title,section,bank:null,index:0,selected:new Set(),checked:false,wrongOnly:false,session:0};
    section.addEventListener('change',ev=>{if(ev.target.matches('[data-quiz-index]')){s.index=+ev.target.value;reset(s);}});
    section.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
      if(b.dataset.answer!=null&&!s.checked){const i=+b.dataset.answer;s.selected.has(i)?s.selected.delete(i):s.selected.add(i);paintChoices(s);}
-     if(b.dataset.quiz==='check'&&!s.checked&&s.selected.size&&s.mediaReady){const q=s.bank[s.index],ok=window.PriorityRules.checkAnswers(q,s.selected);s.checked=true;s.session++;const h=saved[key]||(saved[key]={});const old=h[q.id]||{attempts:0,correct:0};h[q.id]={attempts:old.attempts+1,correct:old.correct+(ok?1:0),last:ok,ms:Math.round(s.elapsed),date:new Date().toISOString()};persist();draw(s);}
+     if(b.dataset.quiz==='check'&&!s.checked&&s.selected.size&&s.mediaReady){const q=s.bank[s.index],ok=window.PriorityRules.checkAnswers(q,s.selected);s.checked=true;s.session++;const h=saved[key]||(saved[key]={});const old=h[q.id]||{attempts:0,correct:0};h[q.id]={attempts:old.attempts+1,correct:old.correct+(ok?1:0),last:ok,date:new Date().toISOString()};persist();draw(s);}
      if(b.dataset.quiz==='next'){s.index=(s.index+1)%s.bank.length;reset(s);}
      if(b.dataset.quiz==='skip'||b.dataset.quiz==='prev'){s.index=(s.index+(b.dataset.quiz==='prev'?-1:1)+s.bank.length)%s.bank.length;reset(s);}
      if(b.dataset.quiz==='retry')load(s);
      if(b.dataset.quiz==='wrong'){s.wrongOnly=!s.wrongOnly;setBank(s);}
-     if(b.dataset.quiz==='stats'){const h=Object.values(saved[key]||{}),attempts=h.reduce((a,x)=>a+x.attempts,0),right=h.reduce((a,x)=>a+x.correct,0);modal.innerHTML='<h3>'+s.title+' · напредък</h3><p>Различни въпроси: <b>'+h.length+'</b></p><p>Верни отговори: <b>'+right+'/'+attempts+'</b> ('+(attempts?Math.round(right/attempts*100):0)+'%)</p><p>Остават за повторение: <b>'+h.filter(x=>!x.last).length+'</b></p><p>Средно последно време: <b>'+timer(h.length?h.reduce((a,x)=>a+x.ms,0)/h.length:0)+'</b></p><p class="small">Статистиката се пази в този браузър.</p><button class="btn" data-close-quiz>Затвори</button>';modal.showModal();}
+     if(b.dataset.quiz==='stats'){const h=Object.values(saved[key]||{}),attempts=h.reduce((a,x)=>a+x.attempts,0),right=h.reduce((a,x)=>a+x.correct,0);modal.innerHTML='<h3>'+s.title+' · напредък</h3><p>Различни въпроси: <b>'+h.length+'</b></p><p>Верни отговори: <b>'+right+'/'+attempts+'</b> ('+(attempts?Math.round(right/attempts*100):0)+'%)</p><p>Остават за повторение: <b>'+h.filter(x=>!x.last).length+'</b></p><p class="small">Статистиката се пази в този браузър.</p><button class="btn" data-close-quiz>Затвори</button>';modal.showModal();}
    });
  }
  modal.addEventListener('click',e=>{if(e.target.closest('[data-close-quiz]'))modal.close();});
- function reset(s){s.selected=new Set();s.checked=false;s.elapsed=0;draw(s);}
+ function reset(s){s.selected=new Set();s.checked=false;draw(s);}
  function paintChoices(s){s.section.querySelectorAll('[data-answer]').forEach(b=>{const on=s.selected.has(+b.dataset.answer);b.setAttribute('aria-pressed',String(on));b.classList.toggle('selected',on);b.querySelector('b').textContent=on?'●':'○';});const check=s.section.querySelector('[data-quiz="check"]');if(check)check.disabled=!s.selected.size||!s.mediaReady;}
  function bindMedia(s,q){
    s.mediaReady=!(q.image||q.video);const el=s.section.querySelector('.quiz-image img,video'),status=s.section.querySelector('.quiz-media-status');
@@ -45,7 +44,7 @@
  }
  function draw(s){
    if(!s.bank)return;const q=s.bank[s.index],h=saved[s.key]||{},done=Object.keys(h).length;
-   let html='<div class="quiz-toolbar"><b>'+s.title+'</b><span class="quiz-clock">'+timer(s.elapsed)+'</span><button class="chip" data-quiz="stats" aria-label="Статистика за '+s.title+'">▥ '+done+'</button>'+(window.PRTheory?'<button class="chip" data-theory="'+PRTheory.topicFor(q,s.key)+'" aria-label="Теория">📖</button>':'')+'<button class="chip" data-quiz="wrong" aria-pressed="'+s.wrongOnly+'">'+(s.wrongOnly?'Всички':'Грешките')+'</button></div>';
+   let html='<div class="quiz-toolbar"><b>'+s.title+'</b><button class="chip" data-quiz="stats" aria-label="Статистика за '+s.title+'">▥ '+done+'</button>'+(window.PRTheory?'<button class="chip" data-theory="'+PRTheory.topicFor(q,s.key)+'" aria-label="Теория">📖</button>':'')+'<button class="chip" data-quiz="wrong" aria-pressed="'+s.wrongOnly+'">'+(s.wrongOnly?'Всички':'Грешките')+'</button></div>';
    if(!q){s.section.innerHTML=html+'<div class="quiz-empty">Няма въпроси за повторение ✓</div>';return;}
    html+='<div class="quiz-meta"><button class="chip" data-quiz="prev" aria-label="Предишен въпрос">‹</button><select data-quiz-index aria-label="Номер на въпрос">'+s.bank.map((x,i)=>'<option value="'+i+'" '+(i===s.index?'selected':'')+'>'+(i+1)+'/'+s.bank.length+' · № '+x.id+'</option>').join('')+'</select><span class="quiz-count'+(q?.correct.length>1?' many':'')+'">'+(q?.correct.length>1?'Верни: '+q.correct.length+' – отбележи всички':'Един верен отговор')+'</span><button class="chip" data-quiz="skip" aria-label="Пропусни въпроса">›</button></div><div class="quiz-body"><h2>'+esc(q.q)+'</h2>';
    if(q.video)html+='<video controls playsinline preload="metadata" class="quiz-media" src="'+esc(q.video)+'">Видеото не се поддържа.</video>';
@@ -55,6 +54,4 @@
    html+='<div class="quiz-footer"><div class="quiz-media-status" role="status">'+(q.image||q.video?'Зареждане на илюстрацията / видеото…':'')+'</div>'+(s.checked?'<div role="status" class="quiz-result '+(ok?'good':'bad')+'">'+(ok?'Вярно ✓':'Има грешка — верните са в зелено')+'</div>'+(ok?'':explain(q,s.selected,s.key)):'')+'<button class="btn" data-quiz="'+(s.checked?'next':'check')+'" '+(!s.checked&&(!s.selected.size||q.image||q.video)?'disabled':'')+'>'+(s.checked?'Следващ въпрос →':'Провери')+'</button><a class="quiz-source" href="'+esc(q.source)+'" target="_blank" rel="noopener">Източник: ИААА · '+esc(data.version)+'</a></div>';s.section.innerHTML=html;bindMedia(s,q);
  }
  document.addEventListener('click',ev=>{const nav=ev.target.closest('[data-tab]');if(!nav)return;const s=states[nav.dataset.tab];if(s){document.body.classList.add('pt-focused');if(!s.bank)load(s);}},true);
- let at=performance.now();setInterval(()=>{const now=performance.now(),delta=now-at;at=now;for(const s of Object.values(states))if(!document.hidden&&!s.section.hidden&&!s.checked&&!modal.open){s.elapsed+=delta;const el=s.section.querySelector('.quiz-clock');if(el)el.textContent=timer(s.elapsed);}},200);
- document.addEventListener('visibilitychange',()=>{at=performance.now();});
 })();
