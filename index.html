@@ -1,0 +1,734 @@
+<!doctype html><html lang="bg"><head><title>Предимство на кръстовище</title><meta name="robots" content="noindex,nofollow"><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
+
+<style>
+/* Оформление: една колона за телефон, схемата е „картата“, отдолу пулт за отговор; лента с раздели долу. Палитра от света на пътните знаци. */
+:root{
+  --bg:#eef1ee; --surface:#ffffff; --ink:#15202b; --muted:#5b6a73; --line:#d5ddd8;
+  --asphalt:#3d4650; --sign-yellow:#f6c400; --sign-red:#d61f1f; --sign-blue:#1d5fbf; --go:#16a34a;
+  --grass:#c9d8c4; --road:#4a535c; --side:#7b8590;
+  --ok-bg:#e6f6ea; --bad-bg:#fdecec;
+  --display:'Unbounded', 'Golos Text', system-ui, sans-serif;
+  --body:'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101519; --surface:#192127; --ink:#e7edf0; --muted:#97a6ae; --line:#2b363e;
+  --grass:#25372a; --road:#59636d; --side:#6c7680; --ok-bg:#12301c; --bad-bg:#3a1717; --sign-blue:#5b8fe0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101519; --surface:#192127; --ink:#e7edf0; --muted:#97a6ae; --line:#2b363e;
+  --grass:#25372a; --road:#59636d; --side:#6c7680; --ok-bg:#12301c; --bad-bg:#3a1717; --sign-blue:#5b8fe0; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--body);font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--asphalt)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--asphalt);color:#fff;
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;align-items:center;gap:10px}
+.top h1{font-family:var(--display);font-size:16px;margin:0;letter-spacing:.01em;font-weight:700}
+.top .b3{width:20px;height:20px;flex:none}
+.top .cat{margin-left:auto;font-size:12px;border:1.5px solid #fff;border-radius:4px;padding:1px 6px;font-weight:700}
+main{max-width:560px;margin:0 auto;padding-block:12px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{display:flex;flex-direction:column;gap:12px}
+h2{font-family:var(--display);font-size:20px;margin:4px 0;text-wrap:balance}
+h3{font-size:16px;margin:0 0 8px;text-wrap:balance}
+.muted{color:var(--muted)} .small{font-size:13.5px} .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.scroller{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font:600 14px var(--body)}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.segs{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg{flex:1;border:0;background:var(--surface);color:var(--ink);padding:7px 10px;font:600 13.5px var(--body)}
+.seg.on{background:var(--sign-yellow);color:#111}
+.tog{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink)}
+.tog input{width:18px;height:18px;accent-color:var(--go)}
+.settings{display:flex;flex-direction:column;gap:8px}
+.scorebar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scheme-wrap{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--grass);max-width:100%}
+.scheme{display:block;width:100%;height:auto;touch-action:manipulation}
+.scheme .hit{cursor:pointer}
+.scheme .car.sel rect:first-child{stroke:var(--sign-blue);stroke-width:3}
+@keyframes blink{50%{fill:#3a3f45}} .scheme .blink{animation:blink 1s steps(1) infinite}
+@media (prefers-reduced-motion: reduce){.scheme .blink{animation:none}}
+.taskhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.timer{font:700 14px var(--mono);background:var(--surface);border:1px solid var(--line);padding:3px 8px;border-radius:6px}
+.timer.late{color:var(--sign-red);border-color:var(--sign-red)}
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.grp{text-align:left;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 10px;font:14px var(--body);display:flex;flex-direction:column;gap:2px;min-width:0}
+.grp b{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--gc,var(--muted))}
+.grp span{font:700 15px var(--mono);overflow-wrap:anywhere}
+.grp.cur{border-color:var(--gc);box-shadow:0 0 0 3px color-mix(in srgb,var(--gc) 25%,transparent)}
+.grp.add{border-style:dashed;justify-content:center;align-items:center;font-weight:600;color:var(--muted)}
+.grp.add:disabled{opacity:.45}
+.pad{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.num{height:48px;border-radius:10px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font:700 18px var(--mono);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.num small{font:500 9px var(--body);margin-top:2px}
+.num.in{background:var(--gc);border-color:var(--gc);color:#fff}
+.answer{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px;overflow-wrap:anywhere}
+.actions{display:flex;gap:10px}
+.btn{flex:1;height:48px;border-radius:12px;font:700 16px var(--body);border:2px solid transparent}
+.btn.primary{background:var(--go);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.45}
+button{cursor:pointer} button:focus-visible{outline:3px solid var(--sign-blue);outline-offset:2px}
+.result{border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.result.ok{background:var(--ok-bg)} .result.bad{background:var(--bad-bg)}
+.result ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.result p{margin:0}
+.ref{display:flex;flex-direction:column;gap:2px} .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.ref .mono{font-size:17px;font-weight:700}
+details.why{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+details.why summary{font-weight:700;cursor:pointer}
+.explain{padding-left:18px;margin:8px 0 0;display:flex;flex-direction:column;gap:8px;font-size:14.5px}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts.col{flex-direction:column}
+.opt{border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 12px;font:600 14.5px var(--body);text-align:left;display:inline-flex;align-items:center;gap:8px}
+.opt.on{border-color:var(--sign-blue);background:color-mix(in srgb,var(--sign-blue) 12%,var(--surface))}
+.opt.right{border-color:var(--go);background:var(--ok-bg)}
+.opt.wrong{border-color:var(--sign-red);background:var(--bad-bg)}
+.picker{background:var(--surface);border:2px solid var(--sign-blue);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.lightbig{display:flex;align-items:center;gap:10px;font-weight:600}
+.lightbig svg{width:68px;height:56px}
+.qsvg svg{display:block}
+.wslist{display:flex;flex-direction:column;gap:8px}
+.wscard{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 12px;text-align:left;font:14px var(--body)}
+.wscard.special{opacity:.75}
+.wsn{flex:none;width:34px;height:34px;border-radius:8px;background:var(--asphalt);color:#fff;display:grid;place-items:center;font:700 15px var(--mono)}
+.wst{flex:1;min-width:0;display:flex;flex-direction:column} .wst small{color:var(--muted)}
+.wss{font:600 13px var(--mono);color:var(--muted)} .wss i{color:var(--go);font-style:normal}
+.wsbar{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.link{background:none;border:0;color:var(--sign-blue);font:600 15px var(--body);padding:4px 0}
+.dlg{position:fixed;inset:auto 0 0 0;z-index:20;background:var(--surface);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px #0003;
+  padding-block:16px calc(16px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:560px;margin:0 auto}
+.dlg h3{font-family:var(--display)}
+.theory details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.theory summary{font-weight:700;cursor:pointer;font-size:16px}
+.theory p,.theory li{font-size:15px;max-width:65ch}
+.theory ol,.theory ul{padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.law{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tip{border-left:4px solid var(--sign-yellow);background:color-mix(in srgb,var(--sign-yellow) 12%,var(--surface));padding:8px 12px;border-radius:0 8px 8px 0}
+.signrow{display:flex;gap:10px;align-items:center}
+.signrow svg{flex:none}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);display:flex;
+  padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.tabbar button{flex:1;border:0;background:none;color:var(--muted);padding:9px 2px 8px;font:600 12px var(--body);display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar button[aria-current="page"]{color:var(--ink)}
+.tabbar button[aria-current="page"] .ti{background:var(--sign-yellow);color:#111}
+.ti{width:40px;height:24px;border-radius:12px;display:grid;place-items:center;font-size:14px}
+.bonus[aria-pressed="true"]{background:var(--sign-blue);color:#fff;border-color:var(--sign-blue)}
+.src{font-size:13px;color:var(--muted)}
+</style>
+
+<header class="top">
+  <svg class="b3" viewBox="-12 -12 24 24" aria-hidden="true"><g transform="rotate(45)"><rect x="-8" y="-8" width="16" height="16" fill="#fff"/><rect x="-5" y="-5" width="10" height="10" fill="#f6c400"/></g></svg>
+  <h1>Предимство на кръстовище</h1><span class="cat">кат. B</span>
+</header>
+
+<main></main>
+
+
+
+<nav class="tabbar" aria-label="Раздели">
+</nav>
+
+
+<script>/* Двигател на правилата за предимство (ЗДвП, ППЗДвП, Наредба за сигнализация 2023).
+   Ъгли: Изток=0, Север=90, Запад=180, Юг=270 (математически, обратно на часовника).
+   Всеки клон (arm) има входящи ленти от „+“ страната (обратно на часовника) – дясно движение. */
+(function (root) {
+  const D = 10; // ъглова единица за точките по контура на кръстовището
+  const norm = a => { a %= 360; return a < 0 ? a + 360 : a; };
+  const angDiff = (a, b) => { let d = norm(b - a); return d > 180 ? d - 360 : d; };
+  const off = x => D * (0.9 * x + 0.55 * Math.sign(x));
+
+  function turnOf(sc, c) {
+    if (c.to === c.arm) return 'U';
+    const t = angDiff(sc.arms[c.arm].a + 180, sc.arms[c.to].a);
+    if (Math.abs(t) < 35) return 'S';
+    return t > 0 ? 'L' : 'R';
+  }
+  const latIn = c => (c.lat != null ? c.lat : c.lane + 0.5);
+  const latOut = c => (c.outLat != null ? c.outLat : -0.5);
+  const inPt = (sc, c) => norm(sc.arms[c.arm].a + off(latIn(c)));
+  const outPt = (sc, c) => norm(sc.arms[c.to].a + off(latOut(c)));
+
+  function inArc(x, a, b) { const da = norm(b - a), dx = norm(x - a); return dx > 1e-6 && dx < da - 1e-6; }
+  const eq = (a, b) => Math.abs(angDiff(a, b)) < 1e-6;
+
+  function conflict(sc, A, B) {
+    const a1 = inPt(sc, A), a2 = outPt(sc, A), b1 = inPt(sc, B), b2 = outPt(sc, B);
+    if (eq(a1, b1)) return false;           // една и съща лента – колона
+    if (eq(a2, b2)) return true;            // влизат в една и съща лента
+    if (eq(a2, b1) || eq(a1, b2)) return false;
+    return inArc(b1, a1, a2) !== inArc(b2, a1, a2);
+  }
+
+  const RANK = { U: 3, L: 2, S: 1, R: 0 };
+  const isTram = c => c.kind === 'tram';
+
+  function permission(sc, c) {
+    if(sc.overhead?.arm===c.arm){if(sc.overhead.signals?.[c.lane]==='closed')return 'stop';const arrow=sc.overhead.arrows?.[c.lane];if(arrow&&arrow!==turnOf(sc,c))return 'stop';}
+    if (sc.control !== 'lights') return 'go';
+    const L = sc.arms[c.arm].light || {};
+    if (isTram(c)) return (c.tramGo != null ? c.tramGo : L.main === 'green') ? 'green' : 'stop';
+    const mv = turnOf(sc, c);
+    if (L.main === 'green') {
+      if (L.arrows && !L.arrows.includes(mv)) return 'stop';
+      return 'green';
+    }
+    if (mv === 'R' && L.extraR) return 'extra';
+    if (mv === 'L' && L.extraL) return 'extra';
+    return 'stop';
+  }
+
+  function cls(sc, c) {
+    if (sc.control === 'signs') return sc.main.includes(c.arm) ? 'main' : 'sec';
+    if (sc.control === 'equal') return 'eq';
+    return permission(sc, c);
+  }
+
+  const mainBent = sc => sc.control === 'signs' && !!sc.main && sc.main.length === 2 &&
+    Math.abs(Math.abs(angDiff(sc.arms[sc.main[0]].a, sc.arms[sc.main[1]].a)) - 180) > 25;
+
+  function analyze(sc) { return root.PriorityRules.analyze(sc); }
+
+  // Проверка на отговор: groups = [[номера]]
+  function check(sc, an, userGroups) { const r=root.PriorityRules.validate(sc,userGroups);return {ok:r.ok&&r.efficient,errs:r.errors.map(text=>({text,cars:[]})),slow:r.ok&&!r.efficient,used:userGroups.filter(g=>g.length).length}; }
+
+  root.Engine = { analyze, check, conflict, turnOf, angDiff, norm, mainBent, permission };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* 20-те кръстовища от листовете на курса. Клонове: E=0, N=1, W=2, S=3 (ъгли 0/90/180/270).
+   Кола: [номер, клон, лента(0 = най-лява), към клон]. Ключ = отговорите от листа „Отговори“. */
+(function (root) {
+  const E = 0, N = 1, W = 2, S = 3;
+  const cross = (extra) => [0, 90, 180, 270].map((a, i) => Object.assign({ a }, (extra || {})[i] || {}));
+  const car = (n, arm, lane, to, more) => Object.assign({ n: String(n), arm, lane, to, kind: 'car' }, more || {});
+  const tram = (n, arm, lat, to, outLat, more) => Object.assign({ n: String(n), arm, lane: 0, lat, outLat, to, kind: 'tram' }, more || {});
+  const B1 = { sign: 'B1' }, B2 = { sign: 'B2' }, B3 = { sign: 'B3' };
+  const P = (o, plate) => Object.assign({}, o, { plate });
+
+  const W_ = [
+    { id: 1, sec: 30, config: 'Кръстообразно', reg: 'Със знаци', control: 'signs', main: [E, W],
+      arms: cross({ 0: B3, 1: B1, 2: B3, 3: B1 }),
+      cars: [car(1, N, 2, W), car(2, N, 1, S), car(3, N, 0, E), car(4, E, 1, W), car(5, E, 0, S),
+             car(11, W, 0, N), car(10, W, 1, E), car(9, W, 2, S), car(8, S, 0, W), car(7, S, 1, N), car(6, S, 2, E)],
+      key: '4,10,9 … 5,11 … 2,7,1,6 … 3,8' },
+    { id: 2, sec: 30, config: 'Кръстообразно', reg: 'Със знаци', control: 'signs', main: [E, W],
+      arms: cross({ 0: B3, 1: B1, 2: B3, 3: B1 }),
+      cars: [car(1, N, 1, W), car(2, N, 0, S), car(3, E, 1, W), car(4, E, 0, S), car(8, W, 0, N), car(7, W, 1, E),
+             car(6, S, 0, N), car(5, S, 1, E)],
+      key: '3,7 … 4,8 … 2,6,1,5' },
+    { id: 3, sec: 30, config: 'Кръстообразно', reg: 'Със знаци', control: 'signs', main: [E, W],
+      arms: cross({ 0: B3, 1: B1, 2: B3, 3: B2 }),
+      cars: [car(1, N, 2, W), car(2, N, 1, S), car(3, N, 0, E), car(4, E, 2, N), car(5, E, 1, W), car(6, E, 0, S),
+             car(12, W, 0, N), car(11, W, 1, E), car(10, W, 2, S), car(9, S, 0, W), car(8, S, 1, N), car(7, S, 2, E)],
+      key: '5,11,4,10 … 6,12 … 2,8,1,7 … 3,9' },
+    { id: 4, sec: 30, config: 'Кръстообразно', reg: 'Нерегулирано (равнозначни пътища)', control: 'equal',
+      arms: cross(),
+      cars: [car(1, N, 2, W), car(2, N, 1, S), car(3, N, 0, E), car(4, E, 2, N), car(5, E, 1, W), car(6, E, 0, S),
+             car(9, S, 0, W), car(8, S, 1, N), car(7, S, 2, E)],
+      key: '1,2,3 … 4,5,6 … 7,8,9', note: 'Равнозначни пътища: шестте правила се прилагат по ред. По дясната ръка 4,5,6 чакат 1,2,3, а 7,8,9 чакат 4,5,6. Затова лявозавиващият 3 не чака насрещните 7 и 8 – правилото за ляв завой (6-то) отстъпва на дясната ръка (5-то).' },
+    { id: 5, sec: 5, config: 'Т-образно', reg: 'Със знаци', control: 'signs', main: [E, W],
+      arms: [{ a: 0, sign: 'B3' }, { a: 90, sign: 'B1' }, { a: 180, sign: 'B3' }],
+      cars: [car(1, N, 1, W), car(2, N, 0, E), car(3, E, 0, W)],
+      key: '3 … 1,2' },
+    { id: 6, sec: 5, special: true, config: 'У-образно', reg: 'Със знаци', key: '1 … 2',
+      note: 'Специална схема (еднопосочен път с остров). Авт. 1 е на пътя с предимство (Б3 на острова), а авт. 2 – на пътя с Б1, затова първо минава 1, после 2.' },
+    { id: 7, sec: 10, config: 'Кръстообразно', reg: 'Със знаци – пътят с предимство сменя посоката си (Т13)', control: 'signs', main: [S, E],
+      arms: cross({ 0: P(B3, [S, E]), 1: P(B1, [S, E]), 2: P(B1, [S, E]), 3: P(B3, [S, E]) }),
+      cars: [car(1, N, 1, S), car(2, N, 0, E), car(3, E, 1, N), car(4, E, 0, S), car(6, S, 0, W), car(5, S, 1, E)],
+      key: '3,4 … 5,6 … 1,2' },
+    { id: 8, sec: 10, config: 'Кръстообразно', reg: 'Със знаци', control: 'signs', main: [N, S],
+      arms: cross({ 0: B1, 1: B3, 2: B1, 3: B3 }),
+      cars: [car(1, N, 0, W), car(2, E, 0, W), car(6, W, 0, N), car(5, W, 1, E), car(4, S, 0, W), car(3, S, 1, E)],
+      key: '1,3 … 4 … 2,5 … 6' },
+    { id: 9, sec: 10, special: true, config: 'Кръстообразно (пътища с разделителна ивица)', reg: 'Със знаци', key: '2,1 … 3 … 4',
+      note: 'Разделителната ивица е показана схематично. При зададените знаци и маневри първо могат 1 и 2, после 3, накрая 4. Самото наличие на разделителна ивица не определя предимството.' },
+    { id: 10, sec: 20, special: true, config: 'Кръстообразно', reg: 'Със знаци (с трамвай)', key: '2,4 … 3 … 1 … 5',
+      note: 'Трамваят (2) е на пътя с предимство и минава заедно с 4; 3 завива надясно след трамвая; 1 завива наляво след насрещните; 5 е от второстепенния път.' },
+    { id: 11, sec: 15, special: true, config: 'У-образно', reg: 'Със знаци', key: '3 … 1 … 2',
+      note: 'Учебна адаптация на У-образно кръстовище: първо 3; след него 1 и 2 могат да преминат без конфликт помежду си. Разделянето им в последователни групи също е допустимо.' },
+    { id: 12, sec: 20, config: 'Т-образно (+ изход от бензиностанция)', reg: 'Със знаци – пътят с предимство сменя посоката си; добавено Т13 в учебната адаптация', control: 'signs', main: [W, S],
+      arms: [{ a: 0, label: 'Бензиностанция', side: true }, { a: 90, sign: 'B1', plate: [W, S] }, { a: 180, sign: 'B3', plate: [W, S] }, { a: 270, sign: 'B3', plate: [W, S] }],
+      cars: [car(1, N, 0, S), car(4, W, 0, N), car(3, W, 1, S), car(2, S, 0, W)],
+      key: '2,3 … 4 … 1' },
+    { id: 13, sec: 15, config: 'Т-образно', reg: 'Със знаци – пътят с предимство сменя посоката си (Т13)', control: 'signs', main: [N, W],
+      uturnRoomException:['5'], condition:'5 прави обратен завой отдясно поради недостатъчна широчина. Пропуска и попътния 6 (чл. 38, ал. 3 ЗДвП).',
+      arms: [{ a: 0, sign: 'B1', plate: [1, 2] }, { a: 90, sign: 'B3', plate: [1, 2] }, { a: 180, sign: 'B3', plate: [1, 2] }],
+      cars: [car(1, 1, 1, 2), car(2, 1, 0, 0), car(3, 0, 0, 2), car(6, 2, 0, 1), car(5, 2, 1, 2)],
+      key: '6 … 5 … 1,2 … 3' },
+    { id: 14, sec: 15, special: true, config: 'Кръгово', reg: 'Със знаци', key: '2 … 1',
+      note: 'Кръгово кръстовище с Б1 на входовете: 2 е вече в кръга и има предимство, 1 влиза и го пропуска.' },
+    { id: 15, sec: 15, config: 'Т-образно', reg: 'Със знаци – пътят с предимство сменя посоката си (Т13)', control: 'signs', main: [1, 2],
+      arms: [{ a: 0, sign: 'B1', plate: [1, 2] }, { a: 90, sign: 'B3', plate: [1, 2] }, { a: 180, sign: 'B3', plate: [1, 2] }],
+      cars: [car(1, 1, 1, 2), car(2, 1, 0, 0), car(3, 0, 0, 2), car(6, 2, 0, 1), car(5, 2, 1, 0)],
+      key: '5,6 … 1,2 … 3' },
+    { id: 16, sec: 25, config: 'Кръстообразно', reg: 'Със светофар', control: 'lights',
+      arms: cross({ 0: { light: { main: 'red' } }, 1: { light: { main: 'green' } }, 2: { light: { main: 'red' } }, 3: { light: { main: 'green' } } }),
+      cars: [car(1, N, 2, W), car(2, N, 1, S), car(3, N, 0, E), car(4, E, 2, N), car(5, E, 1, W), car(6, E, 0, S),
+             car(12, W, 0, N), car(11, W, 1, E), car(10, W, 2, S), car(9, S, 0, W), car(8, S, 1, N), car(7, S, 2, E)],
+      key: '2,8,1,7 … 3,9' },
+    { id: 17, sec: 10, special: true, config: 'Кръстообразно', reg: 'Със знаци', key: 'Авт. 1 навлиза в двупосочен път',
+      note: 'Задача за еднопосочен/двупосочен път: при ляв завой в двупосочен път се навлиза по най-краткия път в най-близката лента по посоката (чл. 36, ал. 2 ЗДвП).' },
+    { id: 18, sec: 10, config: 'Кръстообразно (с трамвай)', reg: 'Със светофар', control: 'lights',
+      arms: cross({ 0: { light: { main: 'red' } }, 1: { light: { main: 'red' } }, 2: { light: { main: 'red' } }, 3: { light: { main: 'red', extraR: true } } }),
+      cars: [car(1, N, 0, E), car(4, S, 0, N), car(3, S, 1, E), tram(2, S, 2.8, N, -2.8, { tramGo: false })],
+      key: '3' },
+    { id: 19, sec: 20, config: 'Кръстообразно (с трамвай)', reg: 'Със светофар', control: 'lights',
+      arms: cross({ 0: { light: { main: 'red' } }, 1: { light: { main: 'green' } }, 2: { light: { main: 'red' } }, 3: { light: { main: 'green' } } }),
+      cars: [tram(1, N, 3.5, S, -3.5, { tramGo: true }), car(2, N, 1, W), car(3, N, 0, S), car(4, S, 0, W), tram(5, S, -2.5, N, 2.5, { tramGo: true })],
+      key: '1,3,5 … 2 … 4' },
+    { id: 20, sec: 20, config: 'Кръстообразно', reg: 'Със светофар', control: 'lights',
+      arms: cross({ 0: { light: { main: 'red' } }, 1: { light: { main: 'green' } }, 2: { light: { main: 'red' } }, 3: { light: { main: 'green' } } }),
+      cars: [car(1, N, 2, W), car(2, N, 1, S), car(3, N, 0, E), car(6, S, 0, W), car(5, S, 1, N), car(4, S, 2, E)],
+      key: '2,5,1,4 … 3,6' },
+  ];
+  root.WORKSHEETS = W_;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>/* SVG рисуване на кръстовище */
+(function (root) {
+  const E = root.Engine;
+  const VB = 400, C = 200, LW = 20;
+  const rad = a => a * Math.PI / 180;
+  const GC = ['#16a34a', '#2563eb', '#ea580c', '#9333ea', '#db2777', '#0d9488', '#dc2626', '#65a30d'];
+
+  function geom(sc) {
+    const arms = sc.arms.map(a => ({ inW: 1, outW: 1 }));
+    sc.cars.forEach(c => {
+      const li = c.lat != null ? c.lat : c.lane + 0.5;
+      const lo = c.outLat != null ? c.outLat : -0.5;
+      if (li > 0) arms[c.arm].inW = Math.max(arms[c.arm].inW, li + 0.5); else arms[c.arm].outW = Math.max(arms[c.arm].outW, -li + 0.5);
+      if (lo < 0) arms[c.to].outW = Math.max(arms[c.to].outW, -lo + 0.5); else arms[c.to].inW = Math.max(arms[c.to].inW, lo + 0.5);
+    });
+    // правите пътища – еднаква ширина от двете страни
+    sc.arms.forEach((a, i) => sc.arms.forEach((b, j) => {
+      if (i < j && Math.abs(Math.abs(E.angDiff(a.a, b.a)) - 180) < 25) {
+        const w1 = Math.max(arms[i].inW, arms[j].outW), w2 = Math.max(arms[i].outW, arms[j].inW);
+        arms[i].inW = arms[j].outW = w1; arms[i].outW = arms[j].inW = w2;
+      }
+    }));
+    const angs = sc.arms.map(a => a.a).sort((x, y) => x - y);
+    let minSep = 360;
+    for (let i = 0; i < angs.length; i++) minSep = Math.min(minSep, E.norm(angs[(i + 1) % angs.length] - angs[i]) || 360);
+    const half = Math.max(...arms.map(a => Math.max(a.inW, a.outW))) * LW;
+    let R0 = half / Math.tan(rad(Math.min(minSep, 179) / 2)) + 8;
+    if (sc.round) R0 = 74;
+    R0 = Math.min(Math.max(R0, half + 8), 120);
+    return { arms, R0 };
+  }
+
+  function P(a, d, lat) {
+    const u = [Math.cos(rad(a)), -Math.sin(rad(a))];
+    const n = [-Math.sin(rad(a)), -Math.cos(rad(a))];
+    return [C + u[0] * d + n[0] * lat * LW, C + u[1] * d + n[1] * lat * LW];
+  }
+  const pt = p => p[0].toFixed(1) + ',' + p[1].toFixed(1);
+
+  function signSVG(type, x, y, s) {
+    s = s || 22;
+    const h = s / 2;
+    if (type === 'B1') return `<g transform="translate(${x},${y})"><polygon points="${-h},${-h * 0.8} ${h},${-h * 0.8} 0,${h * 0.95}" fill="#fff" stroke="#d61f1f" stroke-width="3.2" stroke-linejoin="round"/></g>`;
+    if (type === 'B2') { const pts = []; for (let i = 0; i < 8; i++) { const t = rad(22.5 + i * 45); pts.push((Math.cos(t) * h).toFixed(1) + ',' + (Math.sin(t) * h).toFixed(1)); } return `<g transform="translate(${x},${y})"><polygon points="${pts.join(' ')}" fill="#d61f1f" stroke="#fff" stroke-width="1.2"/><text x="0" y="2.6" font-size="${s * 0.27}" font-weight="800" fill="#fff" text-anchor="middle" font-family="Arial">STOP</text></g>`; }
+    if (type === 'B3') return `<g transform="translate(${x},${y}) rotate(45)"><rect x="${-h * 0.72}" y="${-h * 0.72}" width="${h * 1.44}" height="${h * 1.44}" fill="#fff" stroke="#222" stroke-width="0.8"/><rect x="${-h * 0.45}" y="${-h * 0.45}" width="${h * 0.9}" height="${h * 0.9}" fill="#f6c400"/></g>`;
+    if (type === 'B4') return signSVG('B3', x, y, s) + `<line x1="${x - h * 0.6}" y1="${y + h * 0.6}" x2="${x + h * 0.6}" y2="${y - h * 0.6}" stroke="#222" stroke-width="2.5"/>`;
+    if (type === 'q') return `<g transform="translate(${x},${y})"><circle r="${h}" fill="#fff8" stroke="#2563eb" stroke-width="2" stroke-dasharray="3 2"/><text y="5" font-size="15" font-weight="800" fill="#2563eb" text-anchor="middle">?</text></g>`;
+    return '';
+  }
+
+  function plateSVG(sc, plate, x, y, s) {
+    s = s || 20; const h = s / 2;
+    let g = `<g transform="translate(${x},${y})"><rect x="${-h}" y="${-h}" width="${s}" height="${s}" fill="#fff" stroke="#222" stroke-width="1"/>`;
+    sc.arms.forEach((a, i) => {
+      const main = plate.includes(i);
+      const ex = Math.cos(rad(a.a)) * h * 0.8, ey = -Math.sin(rad(a.a)) * h * 0.8;
+      g += `<line x1="0" y1="0" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#111" stroke-width="${main ? 3.2 : 1.2}" stroke-linecap="round"/>`;
+    });
+    return g + '</g>';
+  }
+
+  function lightSVG(L, x, y) {
+    const lamp = (cy, on, col) => `<circle cx="0" cy="${cy}" r="3.6" fill="${on ? col : '#3a3f45'}" ${on && L.main === 'flash' ? 'class="blink"' : ''}/>`;
+    const m = L.main;
+    let g = `<g transform="translate(${x},${y})"><rect x="-6" y="-14" width="12" height="28" rx="3" fill="#15181c"/>`;
+    g += lamp(-8, m === 'red' || m === 'redyellow', '#ff3b30') + lamp(0, m === 'yellow' || m === 'redyellow' || m === 'flash', '#ffcc00') + lamp(8, m === 'green', '#22dd55');
+    if (L.extraR) g += `<rect x="6" y="2" width="11" height="12" rx="2" fill="#15181c"/><path d="M8.5 8 h6 m-2.5 -2.5 l2.5 2.5 l-2.5 2.5" stroke="#22dd55" stroke-width="1.8" fill="none"/>`;
+    if (L.extraL) g += `<rect x="-17" y="2" width="11" height="12" rx="2" fill="#15181c"/><path d="M-8.5 8 h-6 m2.5 -2.5 l-2.5 2.5 l2.5 2.5" stroke="#22dd55" stroke-width="1.8" fill="none"/>`;
+    return g + '</g>';
+  }
+
+  function tramLightSVG(go, x, y) {
+    const on = '#f4f4ef', off = '#3a3f45';
+    return `<g transform="translate(${x},${y})"><rect x="-10" y="-9" width="20" height="18" rx="3" fill="#15181c"/>
+      <circle cx="-5.5" cy="-3.5" r="2.4" fill="${go ? off : on}"/><circle cx="0" cy="-3.5" r="2.4" fill="${on}"/><circle cx="5.5" cy="-3.5" r="2.4" fill="${go ? off : on}"/>
+      <circle cx="0" cy="4" r="2.4" fill="${go ? on : off}"/></g>`;
+  }
+
+  // st: {groupOf: {n: g}, sel: n, showPaths, answerOf, hidden: {arm: value}, highlight: n, you: n}
+  function render(sc, st) {
+    st = st || {};
+    const { arms: G, R0 } = geom(sc);
+    const hv = Math.min(200, R0 + 128);
+    let s = `<svg viewBox="${C - hv} ${C - hv} ${2 * hv} ${2 * hv}" xmlns="http://www.w3.org/2000/svg" class="scheme" role="img" aria-label="Схема на кръстовище">`;
+    s += `<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+      <marker id="ahk" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#111"/></marker></defs>`;
+    s += `<rect width="${VB}" height="${VB}" fill="var(--grass)"/>`;
+    // пътища
+    const road = 'var(--road)';
+    sc.arms.forEach((a, i) => {
+      const g = G[i];
+      const p = [P(a.a, R0 - 2, g.inW), P(a.a, 300, g.inW), P(a.a, 300, -g.outW), P(a.a, R0 - 2, -g.outW)];
+      s += `<polygon points="${p.map(pt).join(' ')}" fill="${a.side ? 'var(--side)' : road}"/>`;
+    });
+    if (sc.round) {
+      s += `<circle cx="${C}" cy="${C}" r="${R0 + 6}" fill="${road}"/><circle cx="${C}" cy="${C}" r="${R0 - 30}" fill="var(--grass)" stroke="#fff" stroke-width="2"/>`;
+    } else {
+      const core = [];
+      sc.arms.forEach((a, i) => { core.push(P(a.a, R0, G[i].inW)); core.push(P(a.a, R0, -G[i].outW)); });
+      core.sort((p, q) => Math.atan2(C - p[1], p[0] - C) - Math.atan2(C - q[1], q[0] - C));
+      s += `<polygon points="${core.map(pt).join(' ')}" fill="${road}" stroke="${road}" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+    // маркировка
+    sc.arms.forEach((a, i) => {
+      const g = G[i];
+      if (a.side) return;
+      const oneway = a.oneway;
+      s += `<line x1="${pt(P(a.a, R0 + 2, 0)).split(',')[0]}" y1="${pt(P(a.a, R0 + 2, 0)).split(',')[1]}" x2="${P(a.a, 300, 0)[0]}" y2="${P(a.a, 300, 0)[1]}" stroke="#fff" stroke-width="2" ${oneway ? 'stroke-dasharray="0"' : ''} opacity="${oneway ? 0 : 0.95}"/>`;
+      for (let k = 1; k < Math.round(g.inW); k++) { const q1 = P(a.a, R0 + 2, k), q2 = P(a.a, 300, k); s += `<line x1="${q1[0]}" y1="${q1[1]}" x2="${q2[0]}" y2="${q2[1]}" stroke="#fff" stroke-width="1.3" stroke-dasharray="7 7" opacity=".8"/>`; }
+      const s1 = P(a.a, R0 + 1, 0), s2 = P(a.a, R0 + 1, g.inW);
+      s += `<line x1="${s1[0]}" y1="${s1[1]}" x2="${s2[0]}" y2="${s2[1]}" stroke="#fff" stroke-width="2.5"/>`;
+      if (a.label) { const lp = P(a.a, R0 + 70, 0); s += `<text x="${lp[0]}" y="${lp[1]}" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">${a.label}</text>`; }
+    });
+    // трамвайни релси
+    sc.cars.filter(c => c.kind === 'tram').forEach(c => {
+      const A = sc.arms[c.arm].a, B = sc.arms[c.to].a;
+      [-0.18, 0.18].forEach(dl => {
+        const p1 = P(A, 300, c.lat + dl), p2 = P(B, 300, (c.outLat != null ? c.outLat : -0.5) - dl);
+        s += `<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="#a9b0b8" stroke-width="1.4"/>`;
+      });
+    });
+    // траектории
+    if (st.showPaths) {
+      sc.cars.forEach((c, k) => {
+        const g = st.groupOf && st.groupOf[c.n];
+        if (st.onlyPart && !st.onlyPart[k]) return;
+        if(root.PriorityCore){const ps=root.PriorityCore.curve(sc,c),dots=Array.from({length:61},(_,i)=>pt(root.PriorityCore.point(ps,i/60)));s+=`<polyline points="${dots.join(' ')}" fill="none" stroke="${g?GC[(g-1)%GC.length]:'#888'}" stroke-width="3" opacity=".85" marker-end="url(#ah)"/>`;return;}
+        const li = c.lat != null ? c.lat : c.lane + 0.5, lo = c.outLat != null ? c.outLat : -0.5;
+        const A = sc.arms[c.arm].a, B = sc.arms[c.to].a;
+        const p0 = P(A, R0 + 4, li), p3 = P(B, R0 + 10, lo);
+        const k1 = c.to === c.arm ? R0 * 1.1 : R0 * 0.75;
+        const p1 = P(A, R0 - k1, li), p2 = P(B, R0 - k1, lo);
+        const col = g ? GC[(g - 1) % GC.length] : '#888';
+        s += `<path d="M${pt(p0)} C${pt(p1)} ${pt(p2)} ${pt(p3)}" fill="none" stroke="${col}" stroke-width="3" opacity=".85" marker-end="url(#ah)"/>`;
+      });
+    }
+    // светофари и знаци
+    sc.arms.forEach((a, i) => {
+      if (a.side) return;
+      const g = G[i];
+      let dist = R0 + 14;
+      const side = g.inW + 0.95;
+      if (a.light) { const lp = P(a.a, dist, side); s += lightSVG(a.light, lp[0], lp[1]); dist += 32; }
+      const hid = sc.hidden && sc.hidden.includes(i);
+      if (a.sign || hid) {
+        const sp = P(a.a, dist, side);
+        const ans = st.hiddenAns && st.hiddenAns[i];
+        if (hid && !st.reveal) {
+          if (ans && ans.sign && ans.sign !== 'none') { s += signSVG(ans.sign, sp[0], sp[1]); if (ans.plate) { s += plateSVG(sc, sc.main, sp[0], sp[1] + 22); } }
+          else if (ans && ans.sign === 'none') s += `<g transform="translate(${sp[0]},${sp[1]})"><circle r="10" fill="#fff8" stroke="#64748b" stroke-width="2"/><line x1="-6" y1="-6" x2="6" y2="6" stroke="#64748b" stroke-width="2"/></g>`;
+          else s += signSVG('q', sp[0], sp[1]);
+          s += `<circle cx="${sp[0]}" cy="${sp[1] + 6}" r="22" fill="transparent" data-arm="${i}" class="hit"/>`;
+          if (st.selArm === i) s += `<circle cx="${sp[0]}" cy="${sp[1] + 6}" r="20" fill="none" stroke="#2563eb" stroke-width="2.5"/>`;
+        } else {
+          s += signSVG(a.sign, sp[0], sp[1]);
+          if (a.plate) s += plateSVG(sc, a.plate, sp[0], sp[1] + 22);
+          if (hid && st.reveal) s += `<circle cx="${sp[0]}" cy="${sp[1] + 6}" r="20" fill="none" stroke="${st.revealOk && st.revealOk[i] ? '#16a34a' : '#dc2626'}" stroke-width="3"/>`;
+        }
+      }
+    });
+    // ППС
+    sc.cars.forEach((c, k) => {
+      const A = sc.arms[c.arm].a;
+      const li = c.lat != null ? c.lat : c.lane + 0.5;
+      const tram = c.kind === 'tram';
+      const len = tram ? 60 : 34, wid = tram ? 15 : 17;
+      const d = R0 + (tram ? 38 : 24);
+      const p = P(A, d, li);
+      const rot = Math.atan2(Math.sin(rad(A)), -Math.cos(rad(A))) * 180 / Math.PI;
+      const g = st.groupOf && st.groupOf[c.n];
+      const fill = st.you === c.n ? '#fde047' : g ? GC[(g - 1) % GC.length] : (tram ? '#e8e2cf' : '#fff');
+      const txt = g ? '#fff' : '#111';
+      const mv = E.turnOf(sc, c);
+      const ar = { S: 'M15,0 L31,0', R: 'M15,0 Q27,0 27,11', L: 'M15,0 Q31,0 31,-13', U: 'M15,0 Q28,0 28,-8 Q28,-17 17,-17' }[mv];
+      const dim = st.dim && st.dim[k];
+      s += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${rot.toFixed(1)})" class="car${st.sel === c.n ? ' sel' : ''}" data-n="${c.n}" opacity="${dim ? 0.55 : 1}">`;
+      s += `<rect x="${-len / 2}" y="${-wid / 2}" width="${len}" height="${wid}" rx="${tram ? 3 : 5}" fill="${fill}" stroke="#111" stroke-width="1.6"/>`;
+      if (tram) s += `<line x1="${-len / 2 + 4}" y1="0" x2="${len / 2 - 4}" y2="0" stroke="#111" stroke-width=".6" stroke-dasharray="3 3"/>`;
+      s += `<path d="${ar}" transform="translate(${len / 2 - 15} 0)" fill="none" stroke="#111" stroke-width="2" marker-end="url(#ahk)"/>`;
+      s += `<g transform="rotate(${(-rot).toFixed(1)})"><text y="4.5" font-size="${c.n.length > 2 ? 10 : 13.5}" font-weight="800" fill="${txt}" text-anchor="middle">${st.you === c.n ? 'Ти' : c.n}</text></g>`;
+      if (dim) s += `<g transform="rotate(${(-rot).toFixed(1)})"><text y="-11" font-size="8.5" fill="#fff" text-anchor="middle" font-weight="700">чака</text></g>`;
+      s += `<rect x="${-len / 2 - 6}" y="${-wid / 2 - 6}" width="${len + 12}" height="${wid + 12}" fill="transparent" class="hit" data-n="${c.n}"/>`;
+      s += '</g>';
+      if (tram && sc.control === 'lights') { const tp = P(A, d + 40, li); s += tramLightSVG(c.tramGo, tp[0], tp[1]); }
+    });
+    s += '</svg>';
+    return s;
+  }
+
+  root.Render = { render, GC, signSVG, lightSVG, plateSVG, geom, P };
+})(window);
+</script>
+<script src="geometry.js"></script>
+<script src="rules.js"></script>
+<script src="gen.js"></script>
+<script>
+document.addEventListener('click',ev=>{const b=ev.target.closest('.tabbar [data-tab]');if(!b)return;document.querySelectorAll('.tabbar [data-tab]').forEach(x=>x.setAttribute('aria-current',x===b?'page':'false'));document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!=='v-'+b.dataset.tab);});
+</script>
+
+
+<style>.tabbar{grid-template-columns:repeat(5,minmax(0,1fr))!important}.tabbar button{font-size:10px;overflow-wrap:anywhere;padding-inline:3px}.tabbar .ti{font-size:18px}
+#v-priority{display:flex;flex-direction:column;gap:14px}#v-priority[hidden]{display:none}#v-priority h2{font-size:17px;margin:0}#v-priority p{margin:0;line-height:1.55}.pt-top{display:flex;gap:10px;align-items:center;justify-content:space-between}.pt-top button{flex:none}.pt-overline{font:600 11px var(--mono);letter-spacing:.1em;color:var(--muted);margin-bottom:5px}.pt-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pt-step{padding:9px 3px;border:0;border-bottom:3px solid var(--line);font:600 11px var(--body);background:transparent;color:var(--muted)}.pt-step[aria-current=step]{border-color:var(--sign-yellow);color:var(--ink)}.pt-step.complete{border-color:var(--go)}.pt-stage{display:flex;flex-direction:column;gap:12px}.pt-stage .q{display:flex;flex-direction:column;gap:10px}.pt-label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:5px}.pt-select{font:16px var(--body);width:100%;max-width:100%;padding:11px 9px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pt-photo{width:100%;display:block;max-height:520px;object-fit:contain;background:#fff}.pt-view{display:flex;justify-content:space-between;align-items:center;gap:8px}.pt-view .small{max-width:70%}.pt-signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.pt-card{padding:10px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}.pt-card h4{margin:0;font-size:13px}.pt-card svg{height:34px;width:40px}.pt-banner{padding:10px 12px;border-left:3px solid var(--sign-yellow);background:var(--surface);font-size:13px;line-height:1.5}.pt-feedback:empty{display:none}.pt-feedback{padding:12px;border-radius:10px;font-size:14px;line-height:1.5}.pt-feedback.bad{background:var(--bad-bg)}.pt-feedback.ok{background:var(--ok-bg)}.pt-feedback ul{margin:6px 0 0;padding-left:19px}.pt-critical{display:flex;flex-direction:column;gap:8px}.pt-critical label{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.4;padding:9px;border:1px solid var(--line);border-radius:9px;min-height:44px}.pt-critical input{width:20px;height:20px;flex:none}.pt-map{position:relative}.pt-pin{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:38px;border:2px solid #fff;border-radius:50%;background:#3d4650;color:#fff;font:bold 15px var(--mono);box-shadow:0 1px 5px #0006}.pt-pin.selected{background:#d97706}.pt-pin.correct{background:#15803d}.pt-key{padding:10px;font:600 18px var(--mono);overflow-wrap:anywhere}.pt-pass{background:var(--ok-bg);padding:14px;border-radius:10px}.pt-progress{font-size:12px;color:var(--muted)}.pt-pair{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-pair .opt{min-height:44px}.pt-play{margin-top:7px}.pt-indicator{animation:pt-indicator .9s steps(1) infinite}.pt-beacon{animation:pt-indicator .5s steps(1) infinite}.pt-moving{animation:pt-travel 2.2s ease-in-out both;offset-rotate:auto;transform-box:fill-box;transform-origin:center}.pt-arrived{opacity:.17}.pt-run{pointer-events:none}.pt-dlg{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--surface);color:var(--ink);width:min(92vw,480px);max-height:88vh;overflow:auto;box-sizing:border-box}.pt-dlg::backdrop{background:#0007}.pt-dlg .actions{margin-top:16px}.pt-dlg h3{margin-bottom:14px}.pt-dlg label{margin-bottom:12px}.pt-stop{background:var(--sign-red);color:white}.pt-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.pt-legend span{display:inline-flex;gap:5px;align-items:center}.pt-dot{width:8px;height:8px;background:#ffb000;border-radius:50%}.pt-source{font-size:12px;color:var(--muted)}.pt-source a{color:inherit}.pt-note{font-size:13px;color:var(--muted)}.pt-tools{display:flex;gap:8px;flex-wrap:wrap}.pt-tools .chip{min-height:44px}.pt-stage button{touch-action:manipulation}.pt-stage .actions{flex-wrap:wrap}.pt-stage .actions .btn{min-width:120px}.pt-signal-row{display:flex;gap:12px;align-items:center}.pt-overhead{background:#15181c;color:#fff;padding:6px 12px;border-radius:4px;display:inline-flex;gap:18px;font:700 25px var(--mono)}.pt-overhead .closed{color:#ff453a}.pt-overhead .open{color:#28e85a}
+@keyframes pt-indicator{50%{opacity:.2}}@keyframes pt-travel{from{offset-distance:0%}to{offset-distance:100%}}@media(prefers-reduced-motion:reduce){.pt-indicator,.pt-beacon,.pt-moving{animation:none}}@media(max-width:380px){.pt-grid{grid-template-columns:1fr}.pt-top{align-items:flex-start}.pt-top h2{font-size:15px}.pt-top .chip{font-size:12px;padding:8px}.pt-step{font-size:10px}.pt-select{font-size:16px}}main{padding-bottom:100px!important}
+/* A single phone screen: map, controls and status occupy one fixed-height board. */
+body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(100dvh - var(--pt-header,44px) - var(--pt-nav,64px) - env(safe-area-inset-top,0px));padding:6px 6px 0!important;max-width:740px;overflow:hidden}body.pt-focused #v-priority{height:100%;min-height:0;gap:4px}body.pt-focused .top{padding-block:7px}body.pt-focused .top h1{font-size:13px}
+.pt-toolbar{display:flex;gap:5px;align-items:center;flex:none;min-height:42px}.pt-toolbar .chip{font-size:12px;padding:7px 9px;min-height:38px;min-width:38px}.pt-picker{max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pt-live{font:700 19px var(--mono);margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}.pt-help{padding-inline:7px!important}.pt-steps{flex:none}.pt-step{font-size:10px;padding:5px 1px;min-height:34px}.pt-board{position:relative;flex:1;min-height:0;background:var(--grass);border-radius:12px 12px 0 0;overflow:hidden}.pt-scene-area{position:absolute;inset:0 0 150px;min-height:0;display:flex;flex-direction:column}.pt-scene-area .pt-view{position:absolute;z-index:2;top:6px;left:8px;right:8px;pointer-events:none}.pt-view .small{display:none}.pt-view .chip{margin-left:auto;padding:5px 8px;font-size:10px;min-height:32px;pointer-events:auto;background:var(--surface)}.pt-scene-area .scheme-wrap{flex:1;min-height:0;border:0;border-radius:0;background:transparent;overflow:visible}.pt-scene-area .scheme{width:100%;height:100%;object-fit:contain}.pt-scene-area .pt-photo{width:100%;height:100%;max-height:none;object-fit:contain}.pt-scene-area>.pt-legend,.pt-scene-area>.pt-note{display:none}
+.pt-controls{position:absolute;z-index:3;bottom:0;left:0;right:0;gap:6px!important;padding:8px;background:color-mix(in srgb,var(--surface) 96%,transparent);border-radius:12px 12px 0 0;box-shadow:0 -2px 10px #0001}.pt-controls .q{padding:0;border:0;background:transparent;gap:6px}.pt-controls h3,.pt-controls>.pt-note,.pt-controls .q>.pt-note,.pt-controls .q>p,.pt-controls .pt-banner,.pt-controls details,.pt-controls>.answer{display:none}.pt-controls .pt-grid{grid-template-columns:1fr 1fr;gap:7px}.pt-controls .pt-label{font-size:11px;gap:3px}.pt-controls .pt-select{padding:7px 6px;min-height:40px;font-size:16px}.pt-controls .actions{gap:6px;flex-wrap:nowrap}.pt-controls .actions .btn{min-width:0;height:42px;font-size:13px;padding:2px 5px}.pt-controls .groups{display:flex;gap:4px}.pt-controls .grp{flex:1;min-width:0;padding:4px 5px;gap:0;min-height:40px}.pt-controls .grp b{font-size:9px;letter-spacing:0}.pt-controls .grp span{font-size:11px;line-height:1.2}.pt-controls .pad{grid-template-columns:repeat(6,1fr);gap:4px}.pt-controls .num{height:40px;border-radius:7px;font-size:17px}.pt-controls .num small{font-size:8px}.pt-controls .pt-signs{grid-template-columns:1fr}.pt-controls .pt-card{border:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}.pt-controls .pt-card h4{grid-column:1/-1;font-size:11px}.pt-controls .pt-pass{padding:6px 9px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:5px}.pt-controls .pt-pass p{display:none}.pt-controls .pt-pass span{font-size:10px}.pt-controls .opts .opt{padding:8px;font-size:13px;min-height:40px}.pt-step-2 .pt-pass{padding-block:4px}.pt-controls .pt-key{font-size:12px}
+.pt-point-detail{display:flex;align-items:center;gap:5px;min-height:54px}.pt-point-detail .chip{font-size:22px;padding:3px 12px;min-height:42px}.pt-point-text{flex:1;text-align:left;border:0;background:none;color:var(--ink);font:12px var(--body);min-width:0;padding:0}.pt-point-text b{font-size:10px;color:var(--muted);display:block}.pt-point-text span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}.pt-toast{position:absolute;top:45px;left:8px;right:8px;z-index:4;border:1px solid var(--sign-red);border-radius:9px;background:var(--bad-bg);color:var(--ink);padding:8px 10px;font:12px var(--body);text-align:left;overflow:hidden;max-height:86px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}.pt-toast.ok{background:var(--ok-bg);border-color:var(--go)}.pt-toast small{display:block;font-size:10px;font-weight:700}.pt-stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:12px 0}.pt-stats-grid>div{background:var(--bg);padding:12px;border-radius:9px;display:flex;flex-direction:column}.pt-stats-grid b{font:700 24px var(--mono)}.pt-stats-grid span{font-size:11px;color:var(--muted)}.pt-stat-row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.pt-stat-row small{display:block;font-size:10px;color:var(--muted)}.pt-stat-row b{white-space:nowrap}.pt-dlg p{font-size:14px;line-height:1.5}.pt-dlg h4{margin:12px 0 4px}.pt-dlg .actions{position:sticky;bottom:-20px;background:var(--surface);padding-block:8px}.pt-dlg ul{padding-left:20px;font-size:14px}.pt-pin{width:34px;height:34px;min-height:34px;font-size:13px}
+@media(max-height:670px){body.pt-focused .top{padding-block:4px}.pt-toolbar{min-height:34px}.pt-toolbar .chip{min-height:32px}.pt-step{min-height:27px;padding-block:3px}.pt-controls{padding:5px;gap:4px!important}.pt-controls .actions .btn{height:36px}.pt-controls .num{height:34px}.pt-controls .grp{min-height:33px}.pt-scene-area .pt-view{top:3px}.pt-controls .pt-select{min-height:36px;padding:4px}.pt-point-detail{min-height:42px}}@media(max-width:350px){.pt-toolbar{gap:3px}.pt-toolbar .chip{font-size:10px;padding-inline:6px}.pt-live{font-size:17px}.pt-step{font-size:9px}.pt-controls .actions .btn{font-size:12px}}
+</style><script>/* Priority trainer: guided course exercises, signal restoration, departure groups,
+   conflict points and explicit additional scenarios. Runs offline in the exported HTML. */
+(function(root){
+ 'use strict';
+ const E=root.Engine, R=root.Render;
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ const keyGroups=s=>s.split('…').map(x=>x.split(',').map(n=>n.trim()).filter(Boolean));
+ const canon=gs=>gs.filter(g=>g.length).map(g=>g.slice().sort().join(',')).join('|');
+ const direction=a=>({0:'Изток →',90:'Север ↑',180:'Запад ←',270:'Юг ↓'}[a]||'Клон '+a+'°');
+ const turns={L:'наляво',R:'надясно',S:'направо',U:'обратен завой'};
+ function checkGroups(sc,groups){return root.PriorityRules.validate(sc,groups);}
+ function curve(sc,c){
+   const route=R.route(sc,c);if(route)return route;
+   const {R0}=R.geom(sc),li=c.lat!=null?c.lat:c.lane+.5,lo=c.outLat!=null?c.outLat:-.5;
+   const k=c.to===c.arm?R0*1.1:R0*(E.turnOf(sc,c)==='R'?.4:.75),A=sc.arms[c.arm].a,B=sc.arms[c.to].a;
+   return [R.P(A,R0+(c.kind==='tram'?38:24),li),R.P(A,R0-k,li),R.P(B,R0-k,lo),R.P(B,R0+(c.kind==='tram'?55:40),lo)];
+ }
+ function point(ps,t){if(ps.length!==4){const x=Math.max(0,Math.min(.999999,t))*(ps.length-1),k=Math.floor(x),u=x-k,a=ps[Math.max(0,k-1)],b=ps[k],c=ps[Math.min(ps.length-1,k+1)],d=ps[Math.min(ps.length-1,k+2)];return [0,1].map(i=>.5*((2*b[i])+(-a[i]+c[i])*u+(2*a[i]-5*b[i]+4*c[i]-d[i])*u*u+(-a[i]+3*b[i]-3*c[i]+d[i])*u*u*u));}const u=1-t;return [0,1].map(i=>u*u*u*ps[0][i]+3*u*u*t*ps[1][i]+3*u*t*t*ps[2][i]+t*t*t*ps[3][i]);}
+ function intersection(sc,a,b){
+   const A=curve(sc,a),B=curve(sc,b);let best={d:Infinity,p:[200,200]};
+   for(let i=3;i<38;i++)for(let j=3;j<38;j++){const p=point(A,i/40),q=point(B,j/40),d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<best.d)best={d,p:[(p[0]+q[0])/2,(p[1]+q[1])/2]};}
+   return best.p;
+ }
+ function critical(sc){
+   if(sc.points)return clone(sc.points);
+   const an=root.CourseReview.analysis(sc),pts=[];
+   for(const [a,b] of an.cons){const A=sc.cars[a],B=sc.cars[b],p=intersection(sc,A,B),label=A.n+' пропуска '+B.n;const nearby=pts.find(q=>Math.hypot(q.p[0]-p[0],q.p[1]-p[1])<28);if(nearby){nearby.label+='; '+label;if(!nearby.why.includes(an.why(a,b)))nearby.why+=' '+an.why(a,b);}else pts.push({id:'c'+a+'-'+b,p,correct:true,label,why:an.why(a,b)});}
+   if(!pts.length)pts.push({id:'clear',p:[200,200],correct:false,label:'Има ли конфликт на разрешени траектории тук?',why:'В тази фаза не е установен конфликт между разрешените траектории.'});
+   pts.push({id:'safe',p:[75,75],correct:false,label:'Свободната зелена площ извън пътя',why:'Тук няма траектория или пресичане.'});
+   return pts;
+ }
+ const arm=(a,sign)=>({a,...(sign?{sign}:{})});
+ const car=(n,a,to,more={})=>({n,arm:a,to,lane:0,kind:'car',...more});
+ const axes=()=>[0,90,180,270].map(a=>arm(a));
+ function extras(){
+   return [
+    {id:'tram',title:'Трамвай на равнозначни пътища',config:'Кръстообразно',reg:'Равнозначни пътища',control:'equal',arms:axes(),cars:[car('1',3,1),car('Т',2,0,{kind:'tram',lat:1.6,outLat:-1.6})],note:'Автомобил 1 пропуска трамвая на равнозначното кръстовище (чл. 48 ЗДвП).'},
+    {id:'emergency',title:'Линейка със специален режим',config:'Кръстообразно',reg:'Равнозначни пътища',control:'equal',arms:axes(),cars:[car('1',3,1),car('А',0,2,{kind:'emergency',siren:true,beacon:true})],expected:[['А'],['1']],note:'В задачата линейката подава светлинен и звуков сигнал. Автомобил 1 освобождава пътя и при необходимост спира (чл. 91 и 104 ЗДвП).',points:[{id:'em',p:[200,200],correct:true,label:'1 изчаква линейката А',why:'Осигурява се безпрепятствено преминаване на сигнализиращото ППС.'},{id:'empty',p:[75,75],correct:false,label:'Свободната зелена площ',why:'Там няма движение.'}]},
+    {id:'pedestrian',title:'Завой и пресичащ пешеходец',config:'Т-образно',reg:'Равнозначни пътища',control:'equal',arms:[arm(0),arm(180),arm(270)],cars:[car('1',2,0)],walkers:[{n:'П',kind:'pedestrian',p:[262,211],end:[262,166],arm:0}],expected:[['П'],['1']],note:'Пешеходецът вече пресича улицата, в която автомобил 1 завива. Завиващият водач го пропуска (чл. 119, ал. 4 ЗДвП).',points:[{id:'ped',p:[262,211],correct:true,label:'1 пропуска пешеходеца П при изхода',why:'Задължение на завиващия водач към пресичащия пешеходец.'},{id:'empty',p:[80,80],correct:false,label:'Свободната зелена площ',why:'Там няма пресичане.'}]},
+    {id:'bicycle',title:'Завой през велосипедна лента',config:'Кръстообразно',reg:'Равнозначни пътища',control:'equal',arms:axes(),cars:[car('1',3,0)],walkers:[{n:'В',kind:'bicycle',p:[238,270],end:[238,190],arm:3}],expected:[['В'],['1']],note:'В условието автомобил 1 пресича велосипедната лента при маневра. Той изчаква велосипедиста В, който вече се движи по нея (чл. 25, ал. 1–2 ЗДвП).',points:[{id:'bike',p:[238,270],correct:true,label:'1 пропуска велосипедиста В при маневрата',why:'Навлизането в съседна лента изисква пропускане на движещите се по нея.'},{id:'empty',p:[75,75],correct:false,label:'Свободната зелена площ',why:'Там няма движение.'}]},
+    {id:'lanes',title:'Сигнали над лентите: ↓ и ×',config:'Кръстообразно',reg:'Със светофар',control:'lights',arms:axes().map((a,i)=>({...a,light:{main:i===3?'green':'red'}})),cars:[car('1',3,1),car('2',3,1,{lane:1})],overhead:{arm:3,signals:['open','closed'],arrows:['S','S']},expected:[['1']],note:'Зелената стрелка надолу отваря лентата; червеният кръст я затваря. Автомобил 2 остава спрял, въпреки общия зелен сигнал (чл. 33 ППЗДвП).',points:[{id:'lane',p:[245,290],correct:true,label:'2 изчаква пред затворената лента',why:'Червеният кръст забранява движението по тази лента.'},{id:'empty',p:[75,75],correct:false,label:'Свободната зелена площ',why:'Там няма движение.'}]},
+    {id:'directions',title:'Посоки над отделните ленти',config:'Кръстообразно',reg:'Със знаци',control:'signs',main:[0,2],arms:axes().map((a,i)=>({...a,sign:i%2===0?'B3':'B1'})),cars:[car('1',3,2),car('2',3,0,{lane:1}),car('3',0,2)],overhead:{arm:3,arrows:['L','R']},note:'Стрелките над лентите показват посоките за съответните ленти. Те не дават предимство пред пътя с Б3.'},
+   ].map(s=>({...s,sec:30,custom:true,prompt:{tram:'Трамваят Т и автомобил 1 приближават равнозначното кръстовище. Определи реда.',emergency:'Линейката А подава едновременно специален звуков и проблясващ светлинен сигнал. Определи реда.',pedestrian:'Пешеходецът П вече пресича улицата, в която автомобил 1 завива. Определи реда.',bicycle:'Велосипедистът В се движи по обособената лента. Маневрата на автомобил 1 пресича тази лента. Определи реда.',lanes:'Общият светофар свети зелено. Прочети и сигналите над отделните ленти. Кои автомобили могат да тръгнат?',directions:'Прочети посоките над лентите и знаците за предимство, после подреди участниците.'}[s.id]}));
+ }
+ root.PriorityCore={checkGroups,critical,curve,point,extras,canon,keyGroups};
+ if(!root.document)return;
+ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const stepNames=['Кръстовище','Сигнализация','Пускаме ППС','Критични точки'];
+ const configs=['Кръстообразно','Т-образно','У-образно','Х-образно','Кръгово'];
+ const ctrlNames={equal:'Равнозначни пътища',signs:'Със знаци',lights:'Със светофар'};
+ const bank=WORKSHEETS.map(w=>({...clone(w),title:'Кръстовище '+w.id})).concat(extras());
+ let saved={};try{saved=JSON.parse(localStorage.getItem('priority-guided-v1-release')||'{}')}catch{}
+ const T={index:Math.max(0,bank.findIndex(s=>String(s.id)===String(saved.id))),step:0,sc:null,groups:[[]],cur:0,answers:{},marks:new Set(),feedback:null,passed:false,photo:false,animation:-1,runTimer:null,completed:saved.completed||{},history:Array.isArray(saved.history)?saved.history:[],mode:'course',elapsed:0,start:Date.now(),attempts:0,checked:false,pointChecked:false,errors:0,checks:[],focusPoint:0};
+ const section=document.createElement('section');section.id='v-priority';section.hidden=true;$('main').prepend(section);
+ const nav=document.createElement('button');nav.dataset.tab='priority';nav.innerHTML='<span class="ti">↗</span>Кръстовища';$('.tabbar').replaceChildren(nav);
+ const dialog=document.createElement('dialog');dialog.id='pt-dialog';dialog.className='pt-dlg';document.body.append(dialog);
+ const save=()=>{try{localStorage.setItem('priority-guided-v1-release',JSON.stringify({id:T.sc.id,completed:T.completed,history:T.history}))}catch{}};
+ delete T.completed[4];
+ const scoredTotal=bank.filter(sc=>root.CourseReview.analysis(sc).assessable).length;
+ let clockAt=performance.now();
+ function tickClock(){const now=performance.now(),delta=now-clockAt;clockAt=now;if(!document.hidden&&!section.hidden&&!dialog.open&&!T.pointChecked)T.elapsed+=delta;const el=$('#pt-clock');if(el)el.textContent=timeText(T.elapsed);}
+ function timeText(ms){const sec=Math.floor(ms/1000);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');}
+ setInterval(tickClock,200);
+ document.addEventListener('visibilitychange',()=>{clockAt=performance.now();});
+ function recordCheck(ok){T.checks.push({step:T.step,ok});if(!ok)T.errors++;}
+ function finish(){tickClock();T.pointChecked=true;T.history.push({id:T.sc.id,title:T.sc.title,date:new Date().toISOString(),ms:Math.round(T.elapsed),errors:T.errors,attempts:T.attempts,firstTry:T.errors===0,checks:clone(T.checks)});T.history=T.history.slice(-1000);if(!T.sc.random)T.completed[T.sc.id]=true;save();}
+ function randomScenario(){const diff=T.diff||'mid';for(let k=0;k<20;k++){const sc=root.Gen.genOrder(diff,diff==='hard'?['equal','signs','lights','flash']:['equal','signs','lights']);if(sc&&root.PriorityRules.analyze(sc).assessable){sc.id='random';sc.random=true;sc.title='Случайна ситуация';sc.sec=Math.max(10,5*sc.cars.length);return sc;}}return null;}
+ function startRandom(){const sc=randomScenario();if(!sc)return feedback(false,['Не успях да създам ситуация – опитай пак.']);reset(T.index,sc);}
+ function reset(index,ready){clearTimeout(T.runTimer);T.index=index;T.sc=clone(ready||bank[index]);T.step=0;T.groups=[[]];T.cur=0;T.answers={};T.marks=new Set();T.feedback=null;T.passed=false;T.checked=false;T.pointChecked=false;T.photo=false;T.departed=new Set();T.motionToken=(T.motionToken||0)+1;T.selArm=0;T.quick=false;T.animation=-1;T.start=Date.now();T.attempts=0;T.elapsed=0;T.errors=0;T.checks=[];T.focusPoint=0;clockAt=performance.now();
+   T.hidden=T.sc.arms.map((a,i)=>a.sign?i:-1).filter(i=>i>=0);T.selArm=T.hidden[0]??0;T.hidden.forEach(i=>T.answers['plate-'+i]='no');
+   T.points=critical(T.sc);save();draw();
+ }
+ function feedback(ok,lines){if(!ok)recordCheck(false);T.feedback={ok,lines};draw();}
+ function showInfo(title,html){tickClock();dialog.innerHTML=`<h3>${title}</h3>${html}<div class="actions">${button('cancel-dialog','Затвори')}</div>`;dialog.showModal();}
+ function showStats(){
+   const h=T.history.filter(x=>x.id!==4),allChecks=h.flatMap(x=>x.checks||[]),correct=allChecks.filter(x=>x.ok).length,first=h.filter(x=>x.firstTry).length;
+   const avg=h.length?h.reduce((a,x)=>a+x.ms,0)/h.length:0,best=h.length?Math.min(...h.map(x=>x.ms)):0;
+   let streak=0;for(let i=h.length-1;i>=0&&h[i].firstTry;i--)streak++;
+   const perStep=stepNames.map((name,i)=>{const a=allChecks.filter(x=>x.step===i);return `<div class="pt-stat-row"><span>${name}</span><b>${a.length?Math.round(a.filter(x=>x.ok).length/a.length*100)+'%':'—'}</b></div>`;}).join('');
+   const recent=h.slice(-6).reverse().map(x=>`<div class="pt-stat-row"><span>${esc(x.title)}<small>${new Date(x.date).toLocaleDateString('bg-BG')} · ${x.errors} грешни проверки</small></span><b>${timeText(x.ms)}</b></div>`).join('');
+   showInfo('Твоят напредък',`<div class="pt-stats-grid"><div><b>${Object.keys(T.completed).length}/${scoredTotal}</b><span>различни задачи</span></div><div><b>${h.length}</b><span>завършени опити</span></div><div><b>${allChecks.length?Math.round(correct/allChecks.length*100)+'%':'—'}</b><span>верни проверки</span></div><div><b>${h.length?Math.round(first/h.length*100)+'%':'—'}</b><span>без грешка</span></div><div><b>${timeText(avg)}</b><span>средно време</span></div><div><b>${timeText(best)}</b><span>най-добро време</span></div></div><p class="pt-note">Серия без грешка: ${streak}. Времето брои само активната задача; спира при скрит прозорец, друг раздел, отворено меню и завършване.</p><h4>По стъпки</h4>${perStep}${recent?'<h4>Последни опити</h4>'+recent:'<p>Завърши упражнение, за да запишеш първия си резултат.</p>'}<p class="pt-note">Задача 4 е изключена от оценките след проверката на правилата. Историята остава запазена. Напредъкът се пази в този браузър.</p>`);
+ }
+ const option=(value,label,selected)=>`<option value="${esc(value)}" ${String(value)===String(selected)?'selected':''}>${esc(label)}</option>`;
+ function select(field,label,values,selected){return `<label class="pt-label">${label}<select class="pt-select" data-pt-field="${field}">${option('','Избери…',selected)}${values.map(v=>option(v[0],v[1],selected)).join('')}</select></label>`;}
+ const button=(act,label,cls='primary',disabled=false)=>`<button class="btn ${cls}" data-pt-act="${act}" ${disabled?'disabled':''}>${label}</button>`;
+ function openConfig(){
+   if(T.mode==='random'){dialog.innerHTML=`<h3>Кръстовище</h3><div class="pt-grid"><button class="opt" data-pt-mode="course">20 задачи от листовете</button><button class="opt" data-pt-mode="extra">Още ситуации</button><button class="opt on" data-pt-mode="random">Случайна ситуация</button></div><p class="pt-note" style="margin:12px 0">Нова схема всеки път: Т-, кръсто-, У- и Х-образни; знаци, светофари (и мигащо жълто), трамваи, обратни завои.</p><label class="pt-label">Трудност<select class="pt-select" id="pt-diff">${[['easy','Лесно'],['mid','Средно'],['hard','Трудно']].map(([v,l])=>option(v,l,T.diff||'mid')).join('')}</select></label><div class="actions">${button('cancel-dialog','Назад','ghost')}${button('random','Започни')}</div>`;if(!dialog.open)dialog.showModal();return;}
+   const list=T.mode==='course'?bank.filter(s=>!s.custom):bank.filter(s=>s.custom);
+   dialog.innerHTML=`<h3>Кръстовище</h3><div class="pt-grid"><button class="opt ${T.mode==='course'?'on':''}" data-pt-mode="course">20 задачи от листовете</button><button class="opt ${T.mode==='extra'?'on':''}" data-pt-mode="extra">Още ситуации</button><button class="opt ${T.mode==='random'?'on':''}" data-pt-mode="random">Случайна ситуация</button></div><p class="pt-note" style="margin:12px 0">Избери упражнение. При смяна започваш от първата стъпка.</p><label class="pt-label">Схема<select class="pt-select" id="pt-choose">${list.map(s=>option(s.id,s.title+(T.completed[s.id]?' ✓':''),T.sc.id)).join('')}</select></label><div class="actions">${button('cancel-dialog','Назад','ghost')}${button('choose','Започни')}</div>`;
+   if(!dialog.open)dialog.showModal();
+ }
+ function carKinds(sc){return sc.cars.map(c=>`${c.n}: ${c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка със сирена и проблясващ сигнал':sc.referenceOnly?'автомобил':turns[E.turnOf(sc,c)]}`).concat((sc.walkers||[]).map(w=>w.n+': '+(w.kind==='bicycle'?'велосипедист':'пешеходец'))).join(' · ');}
+ function renderScene(){
+   const sc=T.sc;
+   const view=clone(sc),groupOf={};T.groups.forEach((g,i)=>g.forEach(n=>groupOf[n]=i+1));
+   const hiddenAns={};T.hidden.forEach(i=>hiddenAns[i]={sign:T.answers['sign-'+i],plate:T.answers['plate-'+i]==='yes'});
+   if(T.step<=1){view.hidden=T.hidden;T.hidden.forEach(i=>{if(view.arms[i].light){const v=T.answers['light-'+i];view.arms[i].light=v?decodeLight(v):{main:'off'};}});}
+   let svg=R.render(view,{groupOf:T.step>=2?groupOf:{},hiddenAns,showPaths:T.step===3,onlyPart:sc.expected?null:root.CourseReview.analysis(sc).part});
+   // Unique markers avoid cross-section SVG ID collisions.
+   svg=svg.replaceAll('id="ah"','id="pt-ah"').replaceAll('id="ahk"','id="pt-ahk"').replaceAll('url(#ah)','url(#pt-ah)').replaceAll('url(#ahk)','url(#pt-ahk)');
+   const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
+   doc.querySelectorAll('g.car').forEach(g=>{const c=sc.cars.find(c=>c.n===g.getAttribute('data-n'));if(!c)return;const mv=E.turnOf(sc,c),tram=c.kind==='tram',len=tram?60:34,wid=tram?15:17;let add='';
+     if(mv==='L'||mv==='R'||mv==='U'){const side=mv==='R'?1:-1;add+=`<g class="pt-indicator" aria-label="${mv==='R'?'Десен':'Ляв'} мигач"><rect x="${len/2-5}" y="${side>0?wid/2-3:-wid/2}" width="5" height="3" fill="#ffb000"/><rect x="${-len/2}" y="${side>0?wid/2-3:-wid/2}" width="4" height="3" fill="#ffb000"/></g>`;}
+     if(c.kind==='emergency')add+='<g class="pt-beacon"><rect x="-6" y="-11" width="6" height="4" fill="#168cff"/><rect x="0" y="-11" width="6" height="4" fill="#ff3448"/></g>';
+     if(add)g.insertAdjacentHTML('beforeend',add);
+     if(T.departed?.has(c.n))g.classList.add('pt-arrived');
+
+   });
+   const svgEl=doc.documentElement;
+   (sc.walkers||[]).forEach(w=>{const [x,y]=w.p;
+     if(w.kind==='pedestrian')for(let k=-2;k<=2;k++)svgEl.insertAdjacentHTML('beforeend',`<rect x="${x-12}" y="${y+k*7}" width="25" height="3" fill="#fff" opacity=".55"/>`);
+     if(w.kind==='bicycle')svgEl.insertAdjacentHTML('beforeend',`<path d="M238 390 L238 230" fill="none" stroke="#1cbd8a" stroke-width="15" opacity=".6"/><path d="M228 390 L228 230 M248 390 L248 230" stroke="#fff" stroke-width="1" stroke-dasharray="5 5" fill="none"/>`);
+     let h=w.kind==='bicycle'?`<circle cx="-6" cy="4" r="5"/><circle cx="7" cy="4" r="5"/><path d="M-6 4 L-1 -5 L7 4 L-6 4 L2 0 M-1 -5 L-3 -8"/>`:`<circle cy="-9" r="3"/><path d="M0 -6 L0 2 M0 -3 L-5 0 M0 -3 L5 0 M0 2 L-5 9 M0 2 L5 9"/>`;
+     svgEl.insertAdjacentHTML('beforeend',`<g data-pt-car="${w.n}" class="${T.departed?.has(w.n)?'pt-arrived':''}" transform="translate(${x},${y})" stroke="#fff" stroke-width="2" fill="none">${h}<text x="13" y="4" fill="#fff" stroke="none" font-size="12">${w.n}</text></g>`);
+   });
+   if(sc.overhead){const o=sc.overhead;for(let i=0;i<o.arrows.length;i++){const p=R.P(sc.arms[o.arm].a,110,i+.5),signal=o.signals?.[i],arrow={L:'↰',R:'↱',S:'↑'}[o.arrows[i]];svgEl.insertAdjacentHTML('beforeend',`<g transform="translate(${p[0]},${p[1]+35})"><rect x="-10" y="-13" width="20" height="26" fill="${signal?'#15181c':'#1758a8'}" stroke="#fff"/><text y="6" fill="${signal==='closed'?'#ff3b30':signal==='open'?'#27e95b':'#fff'}" text-anchor="middle" font-size="22" font-weight="bold">${signal?(signal==='closed'?'×':'↓'):arrow}</text></g>`);}}
+   return new XMLSerializer().serializeToString(svgEl).replaceAll('data-n=', 'data-pt-car=');
+ }
+ function decodeLight(s){const [main,extra]=s.split('+');return {main,...(extra==='R'?{extraR:true}:extra==='L'?{extraL:true}:{})};}
+ function codeLight(a){return a.main+(a.extraR?'+R':a.extraL?'+L':'');}
+ function scene(){
+   const sc=T.sc,canPhoto=false;let pins='';
+   if(T.step===3){let vb=null;if(!T.photo&&!sc.referenceOnly){const R0=R.geom(sc).R0,hv=Math.min(200,R0+128);vb=[200-hv,200-hv,2*hv];}
+     T.points.forEach((p,i)=>{const xy=T.photo?p.percent||(p.p?[(p.p[0]/4),(p.p[1]/4)]:[50,50]):p.p&&vb?[(p.p[0]-vb[0])/vb[2]*100,(p.p[1]-vb[1])/vb[2]*100]:p.percent||[50,50];
+       // Photo coordinates and rendered geometry are independent; only place photo pins with calibrated photo coordinates.
+       if(T.photo&&!p.percent)return;
+       pins+=`<button class="pt-pin ${T.marks.has(p.id)?'selected':''} ${T.pointChecked&&p.correct?'correct':''}" data-pt-mark="${p.id}" style="left:${xy[0]}%;top:${xy[1]}%" aria-label="Точка ${i+1}: ${esc(p.label)}" aria-pressed="${T.marks.has(p.id)}">${i+1}</button>`;
+     });
+   }
+   return `<div class="pt-view"><span class="small muted">${sc.custom||sc.random?esc(sc.title)+(sc.random?' · цел '+sc.sec+' s':''):'Схема '+sc.id+' · цел '+sc.sec+' s'}</span>${canPhoto&&!sc.referenceOnly?`<button class="chip" data-pt-act="photo">${T.photo?'Интерактивна':'Оригинал от листа'}</button>`:''}</div><div class="scheme-wrap pt-map ${T.animation>=0?'pt-run':''}" id="pt-scene">${renderScene()}${pins}</div>${!sc.referenceOnly&&!T.photo?'<div class="pt-legend"><span><i class="pt-dot"></i> Мигач</span><span>Стрелка = посока на маневрата</span></div>':'<p class="pt-note">Ръкописните бележки са твои решения, включително грешните. Проверяваме по отпечатания ключ „Отговори“.</p>'}`;
+ }
+ function stage0(){return `<div class="q"><h3>Какво е кръстовището?</h3><div class="pt-grid">${select('config','Вид',configs.map(c=>[c,c]),T.answers.config)}${select('control','Регулиране',Object.entries(ctrlNames),T.answers.control)}</div><p class="pt-note">Ако липсват средства за регулиране, прецени дали пътищата са равнозначни. Изход от имот или черен път е отделен случай.</p></div><div class="actions">${button('direct','▶ Направо с колите','ghost')}${button('check-config','Продължи')}</div>`;}
+ function stage1(){
+   const sc=T.sc;if(!T.hidden.length)return `<div class="q"><p>Няма знаци за възстановяване в тази схема.</p></div><div class="actions">${button('signals-done','Към колите')}</div>`;
+   const i=T.selArm,a=sc.arms[i];return `<button class="pt-signal-hint" data-pt-act="signal-info">Знаците са скрити за упражнение · Б2 изисква спиране ⓘ</button><div class="pt-arm-choices">${T.hidden.map(k=>`<button class="chip ${k===i?'on':''}" data-pt-arm="${k}">${direction(sc.arms[k].a)} ${T.answers['sign-'+k]?'✓':'?'}</button>`).join('')}</div><div class="pt-grid">${select('sign-'+i,'Знак: '+direction(a.a),[['none','Без знак'],['B1','Б1 / Пропусни'],['B2','Б2 / STOP'],['B3','Б3 / Предимство']],T.answers['sign-'+i])}${select('plate-'+i,'Направление',[['no','Без Т13'],['yes','С Т13']],T.answers['plate-'+i])}</div><div class="actions">${button('direct','▶ Направо с колите','ghost')}${button('check-signals','Провери знаците')}</div>`;
+ }
+ function participantButton(c){const k=T.groups.findIndex(g=>g.includes(c.n)),kind=c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка':c.kind==='pedestrian'?'пешеходец':c.kind==='bicycle'?'велосипедист':'';return `<button class="num ${k>=0?'in':''}" data-pt-car="${c.n}" aria-pressed="${k>=0}" style="${k>=0?'--gc:'+R.GC[k%R.GC.length]:''}" ${T.passed||T.departed?.has(c.n)?'disabled':''}>${c.n}${kind?'<small>'+kind+'</small>':''}</button>`;}
+ function stage2(){
+   const sc=T.sc;if(!root.CourseReview.analysis(sc).assessable)return `<div class="pt-ungraded"><b>Без автоматична оценка</b><p>Задачата съдържа циклично изчакване или недостатъчно условие. Няма да отбелязваме предположен ред като верен.</p></div><div class="actions">${button('ungraded-info','Защо?','ghost')}${button('next-exercise','Следваща задача')}</div>`;if(sc.id===17&&!T.quick)return `<div class="q"><h3>В какъв път навлиза автомобил 1?</h3><div class="opts">${['Еднопосочен','Двупосочен'].map(v=>`<button class="opt ${T.answers.road===v?'on':''}" data-pt-road="${v}">${v}</button>`).join('')}</div></div>${T.passed?`<div class="pt-pass">Вярно — навлиза в двупосочен път.</div><div class="actions">${button('play','▶ Пусни','ghost')}${button('critical','Критични точки')}</div>`:button('check-road','Провери')}`;
+   const all=sc.cars.concat(sc.walkers||[]);let h=`<div class="pt-banner">${sc.custom?esc(sc.prompt):sc.control==='lights'?'Пускай само участниците с разрешаващ сигнал в показаната фаза. Останалите остави немаркирани.':'Избери една или повече коли за първата група. После създай следващата.'}</div><p class="pt-note">${esc(carKinds(sc))}</p><div class="groups">`;
+   T.groups.forEach((g,k)=>h+=`<button class="grp ${T.cur===k?'cur':''}" data-pt-group="${k}" style="--gc:${R.GC[k%R.GC.length]}"><b>Група ${k+1}</b><span>${esc(g.join(', ')||'—')}</span></button>`);
+   h+='</div><div class="pad">'+all.map(participantButton).join('')+'</div>'+((sc.condition||sc.custom&&sc.prompt)?'<p class="pt-condition">'+esc(sc.condition||sc.prompt)+'</p>':'')+'<div class="answer mono">'+esc(T.groups.filter(g=>g.length).map(g=>g.join(', ')).join(' … ')||'Избери участниците')+'</div>';
+   if(!T.passed)h+=`<div class="actions">${button('clear-groups','Изчисти','ghost')}${button('add-group','Следваща група','ghost',!T.groups[T.cur].length)}</div><div class="actions">${button('play-selected','▶ Пусни групата','ghost')}${button('check-groups','Провери реда')}</div>`;
+   else h+=`<div class="pt-pass"><b>Безопасен ред ✓</b><p class="small">${T.feedback?.efficient===false?'Може и с по-малко групи. ':''}Сега разгледай потенциалните конфликти.</p></div><div class="actions">${button('play','▶ Пусни групите','ghost',false)}${button('critical','Критични точки')}</div>${sc.referenceOnly?'<p class="pt-note">Тук редът е проверен по ключа от листа; специалната геометрия се показва с оригиналната снимка.</p>':''}`;
+   if(T.passed){const n=root.CourseReview.schedules(sc);h+=`<button class="pt-variants" data-pt-act="variants">${n.count===1?'Един минимален вариант':n.count?('Минимални варианти: '+(n.count>=1000000?'≥ ':'' )+n.count):'Възможни са различни подредби'} ⓘ</button>`;}
+   if(T.passed)h+=`<details class="why"><summary>Защо е така?</summary>${explanation(sc)}</details>`;
+   return h;
+ }
+ function explanation(sc){
+   if(sc.referenceOnly||sc.expected)return '<p>'+esc(sc.note)+'</p>';
+   const an=root.CourseReview.analysis(sc);return '<ul class="explain">'+sc.cars.map((c,i)=>{if(!an.part[i])return '<li><b>'+c.n+'</b> чака разрешаващ сигнал.</li>';const waits=an.cons.filter(([a])=>a===i).map(([,b])=>b);return '<li><b>'+c.n+'</b> '+(waits.length?'пропуска '+waits.map(b=>sc.cars[b].n).join(', ')+'. '+esc(an.why(i,waits[0])):'може да премине без изчакване на пресичаща се разрешена траектория.')+'</li>';}).join('')+'</ul>';
+ }
+ const layoutObserver=new ResizeObserver(()=>fitBoard());
+ function fitBoard(){const controls=$('#pt-controls'),area=$('#pt-scene-area'),header=$('header'),tabs=$('.tabbar');if(controls&&area)area.style.bottom=(controls.offsetHeight+6)+'px';document.body.style.setProperty('--pt-header',(header?.offsetHeight||44)+'px');document.body.style.setProperty('--pt-nav',(tabs?.offsetHeight||64)+'px');const map=$('#pt-scene'),img=map?.querySelector('img');if(map){const ratio=img?440/530:1,w=Math.min(map.clientWidth,map.clientHeight*ratio),h=w/ratio;map.querySelectorAll('.pt-pin').forEach(pin=>{if(!pin.dataset.x){pin.dataset.x=parseFloat(pin.style.left);pin.dataset.y=parseFloat(pin.style.top);}pin.style.left=((map.clientWidth-w)/2+Number(pin.dataset.x)*w/100)+'px';pin.style.top=((map.clientHeight-h)/2+Number(pin.dataset.y)*h/100)+'px';});}}
+ function compactPoints(){
+   const p=T.points[T.focusPoint]||T.points[0];
+   if(T.pointChecked)return `<div class="pt-pass"><b>Завършено ✓ · ${timeText(T.elapsed)}</b><span>${T.errors} грешни проверки · ${T.attempts} проверки</span></div><div class="actions">${button('retry','Пак','ghost')}${button('next-exercise','Следващо')}</div>`;
+   return `<div class="pt-point-detail"><button class="chip" data-pt-act="prev-point" aria-label="Предишна точка">‹</button><button class="pt-point-text" data-pt-act="point-info"><b>Точка ${T.focusPoint+1}/${T.points.length}</b><span>${esc(p.label)}</span></button><button class="chip" data-pt-act="next-point" aria-label="Следваща точка">›</button></div><div class="actions">${button('toggle-point',T.marks.has(p.id)?'✓ Маркирана':'Маркирай','ghost')}${button('check-points','Провери ('+T.marks.size+')')}</div>`;
+ }
+ function draw(){
+   layoutObserver.disconnect();const sc=T.sc;
+   section.innerHTML=`<div class="pt-toolbar"><button class="chip pt-picker" data-pt-act="picker">${esc(sc.custom?'Още ситуации':sc.title)} ▾</button><span class="pt-live" id="pt-clock" aria-label="Време">${timeText(T.elapsed)}</span><button class="chip" data-pt-act="stats" aria-label="Статистика">▥ ${Object.keys(T.completed).length}/${scoredTotal}</button><button class="chip pt-help" data-pt-act="help" aria-label="Обяснение">?</button></div><div class="pt-steps" aria-label="Стъпки">${stepNames.map((name,i)=>`<button class="pt-step ${i<T.step?'complete':''}" aria-current="${i===T.step?'step':'false'}" data-pt-step="${i}" ${i>T.step&&i!==2?'disabled':''}>${i+1}. ${name}</button>`).join('')}</div><div class="pt-board"><div class="pt-scene-area" id="pt-scene-area">${scene()}</div>${T.feedback?`<button class="pt-toast ${T.feedback.ok?'ok':'bad'}" data-pt-act="feedback-info" role="status" aria-live="polite">${T.feedback.ok?'✓':'!'} ${esc(T.feedback.lines[0])}<small>Докосни за обяснение</small></button>`:''}<div class="pt-controls pt-stage pt-step-${T.step}" id="pt-controls">${T.step===3?compactPoints():[stage0,stage1,stage2][T.step]()}</div></div>`;
+   const controls=$('#pt-controls');if(controls)layoutObserver.observe(controls);layoutObserver.observe(section);fitBoard();
+ }
+ function advance(record=true){if(record)recordCheck(true);T.feedback=null;T.step++;draw();}
+ function checkSignals(){
+   const errors=[];T.hidden.forEach(i=>{const a=T.sc.arms[i];if(a.light){if(T.answers['light-'+i]!==codeLight(a.light))errors.push(direction(a.a)+': сравни сигнала с фазата на конкретната задача.');}else{if(!(T.answers['sign-'+i]===a.sign||['B1','B2'].includes(a.sign)&&['B1','B2'].includes(T.answers['sign-'+i])))errors.push(direction(a.a)+': знакът от листа е '+a.sign.replace('B','Б')+'.');if(T.answers['plate-'+i]!== (a.plate?'yes':'no'))errors.push(direction(a.a)+(a.plate?': нужно е Т13 за завиващия път с предимство.':': тази схема няма табела Т13.'));}});
+   T.attempts++;if(errors.length)feedback(false,errors);else advance();
+ }
+ function partial(sc,names){return root.PriorityRules.validate(sc,[names],{complete:false,departed:T.departed}).errors;}
+ function animate(single=false){
+   const start=single?T.cur:0;if(single){const errs=partial(T.sc,T.groups[start]||[]);T.attempts++;if(errs.length)return feedback(false,errs);recordCheck(true);}else T.departed.clear();
+   if(!root.CourseReview.analysis(T.sc).assessable)return;const token=++T.motionToken;T.animation=start;draw();
+   function run(group){const begun=performance.now(),sc=T.sc;
+     function frame(now){if(token!==T.motionToken||T.animation<0||section.hidden)return;const t=Math.min(1,(now-begun)/1800);
+       (T.groups[group]||[]).forEach(n=>{const c=sc.cars.find(c=>c.n===n),g=$('#pt-scene [data-pt-car="'+n+'"]');if(!g)return;
+         if(c){const ps=curve(sc,c),p=point(ps,t),q=point(ps,Math.min(1,t+.005)),prev=point(ps,Math.max(0,t-.005)),rot=Math.atan2(q[1]-prev[1],q[0]-prev[0])*180/Math.PI;g.setAttribute('transform',`translate(${p[0]},${p[1]}) rotate(${rot})`);g.querySelectorAll('text').forEach(el=>{if(el.parentNode!==g)el.parentNode.setAttribute('transform',`rotate(${-rot})`);});}
+         else{const w=sc.walkers?.find(w=>w.n===n);if(w){const end=w.end||[w.p[0],w.p[1]-45],p=w.p.map((v,i)=>v+(end[i]-v)*t);g.setAttribute('transform',`translate(${p[0]},${p[1]})`);}}
+       });
+       if(t<1){requestAnimationFrame(frame);return;}
+       if(single){(T.groups[group]||[]).forEach(n=>T.departed.add(n));T.animation=-1;const eligible=sc.expected?sc.expected.flat():sc.cars.filter((c,i)=>root.CourseReview.analysis(sc).part[i]).map(c=>c.n);if(eligible.every(n=>T.departed.has(n)))T.passed=true;else{T.groups.push([]);T.cur=T.groups.length-1;}draw();}
+       else if(group<T.groups.length-1){(T.groups[group]||[]).forEach(n=>T.departed.add(n));T.animation=group+1;draw();run(group+1);}else{T.animation=-1;T.departed.clear();draw();}
+     }requestAnimationFrame(frame);
+   }run(start);
+ }
+ document.addEventListener('change',ev=>{const el=ev.target;if(el.dataset.ptField){T.answers[el.dataset.ptField]=el.value;T.feedback=null;draw();}if(el.dataset.ptPoint){el.checked?T.marks.add(el.dataset.ptPoint):T.marks.delete(el.dataset.ptPoint);T.feedback=null;draw();}});
+ document.addEventListener('click',ev=>{
+   const b=ev.target.closest('button,[data-pt-car],[data-arm]');if(!b)return;
+   if(section.contains(b)||dialog.contains(b))ev.stopImmediatePropagation();
+   if(b.dataset.tab){tickClock();document.body.classList.toggle('pt-focused',b.dataset.tab==='priority');clearTimeout(T.runTimer);T.animation=-1;if(b.dataset.tab==='priority')draw();return;}
+   if(T.animation>=0&&section.contains(b))return;
+   if(b.dataset.ptMode){T.mode=b.dataset.ptMode;openConfig();return;}
+   if(b.dataset.ptArm!=null){T.selArm=+b.dataset.ptArm;draw();return;}
+   if(b.dataset.arm!=null&&section.contains(b)&&T.step<=1){T.selArm=+b.dataset.arm;T.step=1;draw();return;}
+   if(b.dataset.ptStep==='2'&&T.step<2){T.step=2;T.quick=true;T.feedback=null;draw();return;}
+   if(b.dataset.ptStep!=null){const next=+b.dataset.ptStep;if(next<=T.step){T.step=next;T.feedback=null;T.animation=-1;draw();}return;}
+   if(b.dataset.ptMark){if(T.pointChecked)return;T.focusPoint=T.points.findIndex(p=>p.id===b.dataset.ptMark);T.marks.has(b.dataset.ptMark)?T.marks.delete(b.dataset.ptMark):T.marks.add(b.dataset.ptMark);T.feedback=null;draw();return;}
+   if(b.dataset.ptRoad){T.answers.road=b.dataset.ptRoad;T.feedback=null;draw();return;}
+   if(T.step===2&&!T.passed&&(b.dataset.ptCar||b.dataset.n&&section.contains(b))){const n=b.dataset.ptCar||b.dataset.n;if(T.departed.has(n))return;const prev=T.groups.findIndex(g=>g.includes(n));T.groups=T.groups.map(g=>g.filter(x=>x!==n));if(prev!==T.cur)T.groups[T.cur].push(n);T.feedback=null;draw();return;}
+   if(b.dataset.ptGroup!=null){T.cur=+b.dataset.ptGroup;draw();return;}
+   const act=b.dataset.ptAct;if(!act)return;
+   if(act==='stats')return showStats();
+   if(act==='ungraded-info')return showInfo('Защо няма оценка?',`<p>${esc(T.sc.auditNote||'Правилата не определят завършен ред без допълнителни условия.')}</p><p>В тази задача не се пускат коли по предполагаем автоматичен ключ и не се записва оценка.</p>`);
+   if(act==='signal-info')return showInfo('Скрита сигнализация','<p>Само по формата на кръстовището не можеш да определиш знаците. Тук възстановяваш зададената учебна сигнализация.</p><p>Приемаме Б1 и Б2 за еднакъв ред на пропускане в упражнението. На пътя Б2 (STOP) изисква задължително спиране; Б1 няма това изискване.</p>');
+   if(act==='direct'){T.step=2;T.quick=true;T.feedback=null;draw();return;}
+   if(act==='variants'){const r=root.CourseReview.schedules(T.sc);return showInfo('Колко верни отговора?',`<p>Не винаги има само един правилен отговор.</p><p>${r.count===1?'В тази схема има един минимален вариант в проверения модел.':r.count?'За тази схема има '+r.count+' варианта с минимален брой групи.':'Тази задача има отделно зададен учебен ключ.'}</p><p>Разместването на номерата в една група не създава нов отговор. Безопасните решения с повече групи също се приемат.</p>`);}
+   if(act==='play-selected')return animate(true);
+   if(act==='help')return showInfo('Условие и помощ',`<p>${esc(T.sc.prompt||T.sc.note||'Определи кръстовището, възстанови скритата сигнализация и избери групите ППС. Накрая маркирай критичните места.')}</p><p class="pt-note">Само формата на кръстовището не позволява да отгатнеш предимството, когато всички знаци са скрити. За упражнението възстановяваш зададената учебна сигнализация. Б1 и Б2 са равностойни за предимството; Б2 изисква спиране.<br>Докосвай автомобилите директно върху схемата или използвай номерата в долния край на картата. „Следваща група“ сменя реда на потегляне. Жълтите мигащи светлини са мигачите.</p><p class="pt-note">Схемите са учебни векторни адаптации, без ръкописните бележки. Оценката е за зададените условия и целите групи; не е модел на всички реални ситуации. Нееднозначните задачи не се оценяват автоматично. Учебникът „Зебра“ не е сверяван. <a href="https://www.mtc.government.bg/bg/category/162/zakon-za-dvizhenieto-po-ptishchata" target="_blank" rel="noopener">ЗДвП · официален източник</a></p>`);
+   if(act==='feedback-info')return showInfo(T.feedback.ok?'Вярно':'Защо има грешка', '<ul>'+T.feedback.lines.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>');
+   if(act==='point-info'){const p=T.points[T.focusPoint];return showInfo('Точка '+(T.focusPoint+1),'<p>Маркерът е ориентир за потенциален конфликт, а не указание да спираш на това място.</p><p>'+esc(p.label)+'</p>'+(T.pointChecked?'<p>'+esc(p.why)+'</p>':''));}
+   if(act==='prev-point'||act==='next-point'){T.focusPoint=(T.focusPoint+(act==='next-point'?1:-1)+T.points.length)%T.points.length;draw();return;}
+   if(act==='toggle-point'){const id=T.points[T.focusPoint].id;T.marks.has(id)?T.marks.delete(id):T.marks.add(id);T.feedback=null;draw();return;}
+   if(act==='picker')return openConfig();if(act==='cancel-dialog')return dialog.close();if(act==='random'){T.diff=$('#pt-diff')?.value||T.diff||'mid';dialog.close();return startRandom();}if(act==='choose'){const i=bank.findIndex(s=>String(s.id)===$('#pt-choose').value);if(i>=0)reset(i);dialog.close();return;}
+   if(act==='photo'){T.photo=!T.photo;draw();return;}
+   if(act==='check-config'){T.attempts++;const config=T.sc.config.split(' (')[0];if(T.answers.config!==config||T.answers.control!==T.sc.control)return feedback(false,['Сравни формата и средствата за регулиране. Правилно: '+config+'; '+ctrlNames[T.sc.control]+'.'+(T.sc.arms.some(a=>a.light?.main==='flash')?' Светофарът мига жълто – тогава важат знаците на стълба (чл. 58, ал. 3 от Наредбата за сигнализация).':'')]);return advance();}
+   if(act==='check-signals')return checkSignals();if(act==='signals-done')return advance(false);
+   if(act==='add-group'){if(!T.groups[T.cur].length)return;const empty=T.groups.findIndex(g=>!g.length);if(empty>=0)T.cur=empty;else{T.groups.push([]);T.cur=T.groups.length-1;}T.feedback=null;draw();return;}
+   if(act==='clear-groups'){T.groups=[[]];T.cur=0;T.departed.clear();T.feedback=null;draw();return;}
+   if(act==='check-road'){T.attempts++;if(T.answers.road!=='Двупосочен')return feedback(false,['Автомобил 1 навлиза в двупосочен път — това е отговорът в ключа от листа.']);recordCheck(true);T.groups=[['1']];T.passed=true;T.feedback=null;draw();return;}
+   if(act==='check-groups'){
+     T.attempts++;const sc=clone(T.sc);const result=checkGroups(sc,T.groups);
+     if(!result.ok){T.checked=true;return feedback(false,result.errors.concat(result.reference?['Ключ: '+result.reference.map(g=>g.join(', ')).join(' … ')]:[]));}
+     recordCheck(true);T.passed=true;T.feedback=null;if(result.efficient===false)T.feedback={ok:true,lines:['Безопасно решение с повече групи от минималното.'],efficient:false};draw();return;
+   }
+   if(act==='play')return animate();if(act==='critical'){T.step=3;T.animation=-1;clearTimeout(T.runTimer);T.feedback=null;draw();return;}
+   if(act==='check-points'){T.attempts++;const missed=T.points.filter(p=>p.correct!==T.marks.has(p.id));if(missed.length)return feedback(false,missed.map(p=>(p.correct?'Трябва да маркираш: ':'Не е място за изчакване: ')+p.label+'. '+p.why));recordCheck(true);finish();T.feedback=null;draw();return;}
+   if(act==='retry')return T.sc.random?reset(T.index,T.sc):reset(T.index);if(act==='next-exercise')return T.sc.random?startRandom():reset((T.index+1)%bank.length);
+ },true);
+ // Preserve previous modes, but open the requested focused section by default.
+ reset(T.index);nav.click();
+ root.PriorityTrainer={bank,state:T,reset,draw};
+})(typeof window==='undefined'?globalThis:window);
+</script><link rel="stylesheet" href="review.css"><script src="quizzes.js"></script></body></html>
