@@ -512,6 +512,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  const turns={L:'наляво',R:'надясно',S:'направо',U:'обратен завой'};
  function checkGroups(sc,groups){return root.PriorityRules.validate(sc,groups);}
  function curve(sc,c){
+   if(c.path)return c.path;
    const route=R.route(sc,c);if(route)return route;
    const {R0}=R.geom(sc),li=c.lat!=null?c.lat:c.lane+.5,lo=c.outLat!=null?c.outLat:-.5;
    const k=c.to===c.arm?R0*1.1:R0*(E.turnOf(sc,c)==='R'?.4:.75),A=sc.arms[c.arm].a,B=sc.arms[c.to].a;
@@ -551,6 +552,44 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    });
    return pts;
  }
+ /* Булевард с централно и локално платно (всички в посока север). Преминаването между
+    платната през прекъсване на разделителната ивица е маневра по чл. 25 ЗДвП. */
+ const BLV={cl:160,cr:200,loc:264};
+ const up=(x,y0=330)=>[[x,y0],[x,250],[x,150],[x,40]];
+ const toLocal=[[200,300],[200,175],[264,205],[264,50]],toCentral=[[264,300],[264,175],[200,205],[200,50]];
+ const bcar=(n,start,path,desc,more={})=>({n,kind:'car',start,path,desc,...more});
+ function boulevard(){
+   const law='При маневра с навлизане в съседна пътна лента водачът пропуска пътните превозни средства, които се движат по нея (чл. 25, ал. 1 и 2 ЗДвП).';
+   const base={layout:'boulevard',config:'Булевард с локално платно',reg:'Равнозначни пътища',control:'equal',arms:[]};
+   return [
+    {...base,id:'local-in',title:'От централно в локално платно',cars:[bcar('1',[200,300],toLocal,'минава в локалното платно',{blink:'R'}),bcar('2',[264,330],up(264),'направо по локалното платно')],expected:[['2'],['1']],
+     prompt:'Автомобил 1 минава от централното в локалното платно през прекъсването на разделителната ивица. Автомобил 2 се движи направо по локалното платно. Определи реда.',
+     note:'Автомобил 1 навлиза в лентата на локалното платно, по която се движи автомобил 2, затова го пропуска. '+law,
+     points:[{id:'merge',p:[246,196],correct:true,label:'1 изчаква в прекъсването, преди да навлезе в локалното платно',why:'Автомобил 2 вече се движи по лентата, в която навлиза 1. Автомобил 1 спира преди линията на локалното платно и тръгва след 2. '+law}]},
+    {...base,id:'local-out',title:'От локално в централно платно',cars:[bcar('1',[264,300],toCentral,'минава в централното платно',{blink:'L'}),bcar('2',[200,330],up(200),'направо в дясната лента на централното'),bcar('3',[160,300],up(160,300),'направо в лявата лента на централното')],rules:[['1','2']],
+     prompt:'Автомобил 1 излиза от локалното в централното платно. Автомобили 2 и 3 се движат направо по централното платно. Определи реда.',
+     note:'Автомобил 1 навлиза в дясната лента на централното платно и пропуска автомобил 2, който се движи по нея. Автомобил 3 е в лявата лента и не пресича пътя на 1, затова може да тръгне едновременно с 2 или с 1. '+law,
+     points:[{id:'merge',p:[218,196],correct:true,label:'1 изчаква в прекъсването, преди дясната лента на централното платно',why:'Автомобил 2 се движи по лентата, в която навлиза 1, затова 1 го пропуска. Автомобил 3 е в лявата лента и не е в конфликт с 1. '+law}]},
+    {...base,id:'local-sign',title:'Локално → централно при знак Б1',cars:[bcar('1',[264,300],toCentral,'минава в централното платно',{blink:'L'}),bcar('2',[200,330],up(200),'направо в дясната лента на централното')],expected:[['2'],['1']],signB1:true,
+     prompt:'На изхода от локалното платно има знак Б1. Автомобил 1 минава в централното платно, а автомобил 2 се движи направо по него. Определи реда.',
+     note:'Знакът Б1 потвърждава задължението: автомобил 1 пропуска движещите се по централното платно (чл. 50, ал. 1 и чл. 25, ал. 2 ЗДвП). Ако знакът е Б2, 1 спира задължително.',
+     points:[{id:'merge',p:[236,206],correct:true,label:'1 спира пред знака Б1, преди да навлезе в централното платно',why:'Знакът Б1 изисква да пропуснеш движещите се по централното платно. При Б2 спирането е задължително дори пътят да е свободен (чл. 50, ал. 1 и чл. 25, ал. 2 ЗДвП).'}]},
+   ];
+ }
+ function boulevardSVG(sc,groupOf){
+   let s='<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" class="scheme" role="img" aria-label="Схема на булевард с централно и локално платно"><defs><marker id="ahk" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#111"/></marker></defs>';
+   s+='<rect width="400" height="400" fill="#b9d7a8"/><rect x="40" y="0" width="80" height="400" fill="#4b5560"/><rect x="140" y="0" width="80" height="400" fill="#3d4650"/><rect x="244" y="0" width="40" height="400" fill="#3d4650"/><rect x="284" y="0" width="26" height="400" fill="#d6d3cc"/>';
+   s+='<rect x="220" y="150" width="24" height="88" fill="#3d4650"/>';
+   s+='<line x1="80" y1="0" x2="80" y2="400" stroke="#fff" stroke-width="1.5" stroke-dasharray="10 10"/><line x1="180" y1="0" x2="180" y2="400" stroke="#fff" stroke-width="1.5" stroke-dasharray="10 10"/>';
+   s+='<path d="M222 150 L222 238 M242 150 L242 238" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4"/>';
+   [[60,330,'↓'],[100,330,'↓'],[160,80,'↑'],[200,80,'↑'],[264,80,'↑']].forEach(([x,y,t])=>s+=`<text x="${x}" y="${y}" fill="#fff" opacity=".55" font-size="20" text-anchor="middle">${t}</text>`);
+   s+='<text x="180" y="392" fill="#fff" font-size="10" text-anchor="middle" font-weight="700">ЦЕНТРАЛНО</text><text x="264" y="392" fill="#fff" font-size="10" text-anchor="middle" font-weight="700">ЛОКАЛНО</text>';
+   if(sc.signB1)s+=`<g transform="translate(232,262)"><path d="M-11,-9 L11,-9 L0,10 z" fill="#fff" stroke="#d00" stroke-width="3" stroke-linejoin="round"/></g>`;
+   sc.cars.forEach(c=>{const g=groupOf[c.n],fill=g?R.GC[(g-1)%R.GC.length]:'#fff',txt=g?'#fff':'#111',[x,y]=c.start;
+     s+=`<g transform="translate(${x},${y}) rotate(-90)" class="car" data-n="${c.n}"><rect x="-17" y="-8.5" width="34" height="17" rx="5" fill="${fill}" stroke="#111" stroke-width="1.6"/><path d="M0,0 L31,0" transform="translate(2 0)" fill="none" stroke="#111" stroke-width="2" marker-end="url(#ahk)" opacity="${c.blink?0:1}"/><g transform="rotate(90)"><text y="4.5" font-size="13.5" font-weight="800" fill="${txt}" text-anchor="middle">${c.n}</text></g><rect x="-23" y="-14.5" width="46" height="29" fill="transparent" class="hit" data-n="${c.n}"/></g>`;});
+   if(T.step===3)sc.cars.forEach(c=>s+=`<path d="M${c.path[0]} C${c.path[1]} ${c.path[2]} ${c.path[3]}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 5" opacity=".7"/>`);
+   return s+'</svg>';
+ }
  const arm=(a,sign)=>({a,...(sign?{sign}:{})});
  const car=(n,a,to,more={})=>({n,arm:a,to,lane:0,kind:'car',...more});
  const axes=()=>[0,90,180,270].map(a=>arm(a));
@@ -562,7 +601,8 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
     {id:'bicycle',title:'Завой през велосипедна лента',config:'Кръстообразно',reg:'Равнозначни пътища',control:'equal',arms:axes(),cars:[car('1',3,0)],walkers:[{n:'В',kind:'bicycle',p:[238,270],end:[238,190],arm:3}],expected:[['В'],['1']],note:'В условието автомобил 1 пресича велосипедната лента при маневра. Той изчаква велосипедиста В, който вече се движи по нея (чл. 25, ал. 1–2 ЗДвП).',points:[{id:'bike',p:[238,270],correct:true,label:'1 пропуска велосипедиста В при маневрата',why:'Навлизането в съседна лента изисква пропускане на движещите се по нея.'},{id:'empty',p:[75,75],correct:false,label:'Свободната зелена площ',why:'Там няма движение.'}]},
     {id:'lanes',title:'Сигнали над лентите: ↓ и ×',config:'Кръстообразно',reg:'Със светофар',control:'lights',arms:axes().map((a,i)=>({...a,light:{main:i===3?'green':'red'}})),cars:[car('1',3,1),car('2',3,1,{lane:1})],overhead:{arm:3,signals:['open','closed'],arrows:['S','S']},expected:[['1']],note:'Зелената стрелка надолу отваря лентата; червеният кръст я затваря. Автомобил 2 остава спрял, въпреки общия зелен сигнал (чл. 33 ППЗДвП).',points:[{id:'lane',p:[245,290],correct:true,label:'2 изчаква пред затворената лента',why:'Червеният кръст забранява движението по тази лента.'},{id:'empty',p:[75,75],correct:false,label:'Свободната зелена площ',why:'Там няма движение.'}]},
     {id:'directions',title:'Посоки над отделните ленти',config:'Кръстообразно',reg:'Със знаци',control:'signs',main:[0,2],arms:axes().map((a,i)=>({...a,sign:i%2===0?'B3':'B1'})),cars:[car('1',3,2),car('2',3,0,{lane:1}),car('3',0,2)],overhead:{arm:3,arrows:['L','R']},note:'Стрелките над лентите показват посоките за съответните ленти. Те не дават предимство пред пътя с Б3.'},
-   ].map(s=>({...s,sec:30,custom:true,prompt:{tram:'Трамваят Т и автомобил 1 приближават равнозначното кръстовище. Определи реда.',emergency:'Линейката А подава едновременно специален звуков и проблясващ светлинен сигнал. Определи реда.',pedestrian:'Пешеходецът П вече пресича улицата, в която автомобил 1 завива. Определи реда.',bicycle:'Велосипедистът В се движи по обособената лента. Маневрата на автомобил 1 пресича тази лента. Определи реда.',lanes:'Общият светофар свети зелено. Прочети и сигналите над отделните ленти. Кои автомобили могат да тръгнат?',directions:'Прочети посоките над лентите и знаците за предимство, после подреди участниците.'}[s.id]}));
+    ...boulevard(),
+   ].map(s=>({...s,sec:30,custom:true,prompt:s.prompt||{tram:'Трамваят Т и автомобил 1 приближават равнозначното кръстовище. Определи реда.',emergency:'Линейката А подава едновременно специален звуков и проблясващ светлинен сигнал. Определи реда.',pedestrian:'Пешеходецът П вече пресича улицата, в която автомобил 1 завива. Определи реда.',bicycle:'Велосипедистът В се движи по обособената лента. Маневрата на автомобил 1 пресича тази лента. Определи реда.',lanes:'Общият светофар свети зелено. Прочети и сигналите над отделните ленти. Кои автомобили могат да тръгнат?',directions:'Прочети посоките над лентите и знаците за предимство, после подреди участниците.'}[s.id]}));
  }
  root.PriorityCore={checkGroups,critical,curve,point,extras,canon,keyGroups};
  if(!root.document)return;
@@ -613,17 +653,17 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    dialog.innerHTML=`<h3>Кръстовище</h3><div class="pt-grid"><button class="opt ${T.mode==='course'?'on':''}" data-pt-mode="course">20 задачи от листовете</button><button class="opt ${T.mode==='extra'?'on':''}" data-pt-mode="extra">Още ситуации</button><button class="opt ${T.mode==='random'?'on':''}" data-pt-mode="random">Случайна ситуация</button></div><p class="pt-note" style="margin:12px 0">Избери упражнение. При смяна започваш от първата стъпка.</p><label class="pt-label">Липсващи знаци<select class="pt-select" id="pt-missing">${[['1','1 липсващ (най-лесно)'],['2','2 липсващи'],['most','Всички без един']].map(([v,l])=>option(v,l,T.missing)).join('')}</select></label><label class="pt-label">Схема<select class="pt-select" id="pt-choose">${list.map(s=>option(s.id,s.title+(T.completed[s.id]?' ✓':''),T.sc.id)).join('')}</select></label><div class="actions">${button('cancel-dialog','Назад','ghost')}${button('choose','Започни')}</div>`;
    if(!dialog.open)dialog.showModal();
  }
- function carKinds(sc){return sc.cars.map(c=>`${c.n}: ${c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка със сирена и проблясващ сигнал':sc.referenceOnly?'автомобил':turns[E.turnOf(sc,c)]}`).concat((sc.walkers||[]).map(w=>w.n+': '+(w.kind==='bicycle'?'велосипедист':'пешеходец'))).join(' · ');}
+ function carKinds(sc){return sc.cars.map(c=>`${c.n}: ${c.desc?c.desc:c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка със сирена и проблясващ сигнал':sc.referenceOnly?'автомобил':turns[E.turnOf(sc,c)]}`).concat((sc.walkers||[]).map(w=>w.n+': '+(w.kind==='bicycle'?'велосипедист':'пешеходец'))).join(' · ');}
  function renderScene(){
    const sc=T.sc;
    const view=clone(sc),groupOf={};T.groups.forEach((g,i)=>g.forEach(n=>groupOf[n]=i+1));
    const hiddenAns={};T.hidden.forEach(i=>hiddenAns[i]={sign:T.answers['sign-'+i],plate:T.answers['plate-'+i]==='yes'});
    if(T.step<=1){view.hidden=T.hidden;T.hidden.forEach(i=>{if(view.arms[i].light){const v=T.answers['light-'+i];view.arms[i].light=v?decodeLight(v):{main:'off'};}});}
-   let svg=R.render(view,{groupOf:T.step>=2?groupOf:{},hiddenAns,showPaths:T.step===3,onlyPart:sc.expected?null:root.CourseReview.analysis(sc).part});
+   let svg=sc.layout==='boulevard'?boulevardSVG(sc,T.step>=2?groupOf:{}):R.render(view,{groupOf:T.step>=2?groupOf:{},hiddenAns,showPaths:T.step===3,onlyPart:sc.expected?null:root.CourseReview.analysis(sc).part});
    // Unique markers avoid cross-section SVG ID collisions.
    svg=svg.replaceAll('id="ah"','id="pt-ah"').replaceAll('id="ahk"','id="pt-ahk"').replaceAll('url(#ah)','url(#pt-ah)').replaceAll('url(#ahk)','url(#pt-ahk)');
    const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
-   doc.querySelectorAll('g.car').forEach(g=>{const c=sc.cars.find(c=>c.n===g.getAttribute('data-n'));if(!c)return;const mv=E.turnOf(sc,c),tram=c.kind==='tram',len=tram?60:34,wid=tram?15:17;let add='';
+   doc.querySelectorAll('g.car').forEach(g=>{const c=sc.cars.find(c=>c.n===g.getAttribute('data-n'));if(!c)return;const mv=sc.layout?c.blink:E.turnOf(sc,c),tram=c.kind==='tram',len=tram?60:34,wid=tram?15:17;let add='';
      if(mv==='L'||mv==='R'||mv==='U'){const side=mv==='R'?1:-1;add+=`<g class="pt-indicator" aria-label="${mv==='R'?'Десен':'Ляв'} мигач"><rect x="${len/2-5}" y="${side>0?wid/2-3:-wid/2}" width="5" height="3" fill="#ffb000"/><rect x="${-len/2}" y="${side>0?wid/2-3:-wid/2}" width="4" height="3" fill="#ffb000"/></g>`;}
      if(c.kind==='emergency')add+='<g class="pt-beacon"><rect x="-6" y="-11" width="6" height="4" fill="#168cff"/><rect x="0" y="-11" width="6" height="4" fill="#ff3448"/></g>';
      if(add)g.insertAdjacentHTML('beforeend',add);
@@ -700,10 +740,10 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    pairs.sort((x,y)=>x[0]-y[0]);const found=new Set(),used=new Set();for(const[,k,id]of pairs)if(!found.has(id)&&!used.has(k)){found.add(id);used.add(k);}
    const extra=T.taps.map((t,k)=>k).filter(k=>!used.has(k)),missed=T.points.filter(p=>!found.has(p.id)),ok=!missed.length&&!extra.length;
    T.ptRes={found,extra};T.focusPoint=missed.length?T.points.indexOf(missed[0]):0;recordCheck(ok);finish();
-   T.feedback={ok,lines:[ok?'Всички '+T.points.length+' места са намерени.':'Намерени '+found.size+' от '+T.points.length+(extra.length?'; излишни '+extra.length:'')+'. Разгледай точките с ‹ ›.'].concat(missed.map(p=>'Пропусната: '+p.label+'. '+p.why))};draw();
+   T.feedback={ok,lines:[ok?(T.points.length===1?'Мястото е намерено.':'Всички '+T.points.length+' места са намерени.'):'Намерени '+found.size+' от '+T.points.length+(extra.length?'; излишни '+extra.length:'')+'. Разгледай точките с ‹ ›.'].concat(missed.map(p=>'Пропусната: '+p.label+'. '+p.why))};draw();
  }
  function draw(){
-   layoutObserver.disconnect();const sc=T.sc;
+   layoutObserver.disconnect();const sc=T.sc;if(sc.layout&&T.step<2){T.step=2;T.quick=true;}
    section.innerHTML=`<div class="pt-toolbar"><button class="chip pt-picker" data-pt-act="picker">${esc(sc.custom?'Още ситуации':sc.title)} ▾</button><span class="pt-live" id="pt-clock" aria-label="${T.finished?'Общо време':'Време за стъпката'}" title="${T.finished?'Общо време':'Време за стъпката'}">${timeText(T.finished?T.elapsed:T.stepMs[T.step]||0)}</span><button class="chip" data-pt-act="stats" aria-label="Статистика">▥ ${Object.keys(T.completed).length}/${scoredTotal}</button><button class="chip pt-help" data-pt-act="help" aria-label="Обяснение">?</button></div><div class="pt-steps" aria-label="Стъпки">${stepNames.map((name,i)=>`<button class="pt-step ${i<T.step?'complete':''}" aria-current="${i===T.step?'step':'false'}" data-pt-step="${i}" ${i>T.step&&i!==2&&!(i===3&&T.passed)?'disabled':''}>${i+1}. ${name}</button>`).join('')}</div><div class="pt-board"><div class="pt-scene-area" id="pt-scene-area">${scene()}</div>${T.feedback?`<button class="pt-toast ${T.feedback.ok?'ok':'bad'}" data-pt-act="feedback-info" role="status" aria-live="polite">${T.feedback.ok?'✓':'!'} ${esc(T.feedback.lines[0])}<small>Докосни за обяснение</small></button>`:''}<div class="pt-controls pt-stage pt-step-${T.step}" id="pt-controls">${T.step===3?compactPoints():[stage0,stage1,stage2][T.step]()}</div></div>`;
    const controls=$('#pt-controls');if(controls)layoutObserver.observe(controls);layoutObserver.observe(section);fitBoard();
  }
@@ -771,7 +811,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
      if(!result.ok){T.checked=true;return feedback(false,result.errors.concat(result.reference?['Ключ: '+result.reference.map(g=>g.join(', ')).join(' … ')]:[]));}
      recordCheck(true);T.passed=true;T.feedback=null;if(result.efficient===false)T.feedback={ok:true,lines:['Безопасно решение с повече групи от минималното.'],efficient:false};draw();return;
    }
-   if(act==='play')return animate();if(act==='critical'){T.step=3;T.ptMode=null;T.taps=[];T.ptRes=null;T.animation=-1;clearTimeout(T.runTimer);T.feedback=null;draw();return;}
+   if(act==='play')return animate();if(act==='critical'){T.departed.clear();T.step=3;T.ptMode=null;T.taps=[];T.ptRes=null;T.animation=-1;clearTimeout(T.runTimer);T.feedback=null;draw();return;}
    if(act==='check-points')return checkPoints();
    if(act==='retry')return T.sc.random?reset(T.index,T.sc):reset(T.index);if(act==='next-exercise')return T.sc.random?startRandom():reset((T.index+1)%bank.length);
  },true);
