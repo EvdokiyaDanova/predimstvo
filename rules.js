@@ -14,7 +14,7 @@
    if(sc.control==='lights'&&sc.arms.some(a=>a.light&&!['red','green'].includes(a.light.main)))invalid=true;
    if(sc.control==='signs'&&sc.arms.some((a,i)=>a.sign==='B3'&&!sc.main?.includes(i)||['B1','B2'].includes(a.sign)&&sc.main?.includes(i)))invalid=true;
    if(cars.some((c,i)=>mv[i]==='U'&&c.lane>0&&!sc.uturnRoomException?.includes(c.n)))invalid=true;
-   const add=(a,b,why)=>{if(a===b||a==null||b==null){invalid=true;return;}if(!part[a]||!part[b])return;const key=a+':'+b;if(!reason.has(key)){cons.push([a,b]);reason.set(key,why);conf[a][b]=conf[b][a]=true;}};
+   const lvlOf=new Map();const add=(a,b,why,lvl=0)=>{if(a===b||a==null||b==null){invalid=true;return;}if(!part[a]||!part[b])return;const key=a+':'+b;if(!reason.has(key)){cons.push([a,b]);reason.set(key,why);lvlOf.set(key,lvl);conf[a][b]=conf[b][a]=true;}};
    if(sc.expected){
      const allowed=new Set(sc.expected.flat());part.forEach((v,i)=>{if(allowed.has(cars[i].n)&&!v)invalid=true;part[i]=v&&allowed.has(cars[i].n);});
      for(const name of allowed)if(!index.has(name))invalid=true;
@@ -63,7 +63,7 @@
      const reach=(from,to,maxLvl)=>{const seen=new Set([from]),st=[from];while(st.length){const x=st.pop();if(x===to)return true;for(const[p,q,,l]of accepted)if(p===x&&l<=maxLvl&&!seen.has(q)){seen.add(q);st.push(q);}for(const[p,q,l]of literal)if(p===x&&l<=maxLvl&&!seen.has(q)){seen.add(q);st.push(q);}}return false;};
      for(const[a,b,why,lvl]of duties){
        if(reach(b,a,lvl-1)){overridden.push([a,b,why]);add(b,a,'Правилата се прилагат по ред: '+cars[b].n+' тръгва след '+cars[a].n+' по по-силно правило (знак, трамвай или дясна ръка), затова задължението на '+cars[a].n+' („'+why+'“) отпада, а траекториите им се пресичат.');continue;}
-       accepted.push([a,b,why,lvl]);add(a,b,why);
+       accepted.push([a,b,why,lvl]);add(a,b,why,lvl);
      }
    }
    // Topological sorting detects a genuine cyclic duty to yield.
@@ -72,7 +72,7 @@
    const deadlock=remaining.size>0,after=Array.from({length:n},()=>Array(n).fill(false));for(const[a,b]of cons)after[a][b]=true;
    for(let k=0;k<n;k++)for(let a=0;a<n;a++)for(let b=0;b<n;b++)after[a][b]||=(after[a][k]&&after[k][b]);
    const assessable=!invalid&&!deadlock&&!unresolved.length;
-   return {cars,mv,perm,part,cons,conf,after,level,groups,minGroups:assessable?groups.length:null,deadlock,invalid,unresolved,assessable,bent:E.mainBent(sc),overridden,why:(a,b)=>reason.get(a+':'+b)||(()=>{const o=overridden.find(([x,y])=>x===b&&y===a);return o?'Правилата се прилагат по ред: '+cars[a].n+' минава след '+cars[b].n+' по по-силно правило (знак, трамвай или дясна ръка), затова задължението на '+cars[b].n+' да пропусне '+cars[a].n+' („'+o[2]+'“) отпада.':'Зададена зависимост за това упражнение.';})()};
+   return {cars,mv,perm,part,cons,conf,after,level,groups,minGroups:assessable?groups.length:null,deadlock,invalid,unresolved,assessable,bent:E.mainBent(sc),overridden,dutyLevel:(a,b)=>lvlOf.get(a+':'+b)||0,why:(a,b)=>reason.get(a+':'+b)||(()=>{const o=overridden.find(([x,y])=>x===b&&y===a);return o?'Правилата се прилагат по ред: '+cars[a].n+' минава след '+cars[b].n+' по по-силно правило (знак, трамвай или дясна ръка), затова задължението на '+cars[b].n+' да пропусне '+cars[a].n+' („'+o[2]+'“) отпада.':'Зададена зависимост за това упражнение.';})()};
  }
  function validate(sc,groups,{complete=true,departed=new Set()}={}){
    const an=analyze(sc),errors=[],seen=new Set(),positions=new Map(),eligible=new Set(an.cars.filter((c,i)=>an.part[i]).map(c=>c.n));
