@@ -577,7 +577,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  const configs=['Кръстообразно','Т-образно','У-образно','Х-образно','Кръгово'];
  const ctrlNames={equal:'Равнозначни пътища',signs:'Със знаци',lights:'Със светофар'};
  const bank=WORKSHEETS.map(w=>({...clone(w),title:'Кръстовище '+w.id})).concat(extras());
- let saved={};try{saved=JSON.parse(localStorage.getItem('priority-guided-v1-release')||'{}')}catch{}
+ let saved={};try{saved=JSON.parse(localStorage.getItem('priority-guided-v1-release')||'{}')||{}}catch{}
  let missingSaved='1';try{missingSaved=localStorage.getItem('pr-missing')||'1'}catch{}
  const T={missing:missingSaved,index:Math.max(0,bank.findIndex(s=>String(s.id)===String(saved.id))),step:0,sc:null,groups:[[]],cur:0,answers:{},marks:new Set(),feedback:null,passed:false,photo:false,animation:-1,runTimer:null,completed:saved.completed||{},history:Array.isArray(saved.history)?saved.history:[],mode:'course',elapsed:0,start:Date.now(),attempts:0,checked:false,errors:0,checks:[]};
  const section=document.createElement('section');section.id='v-priority';section.hidden=true;$('main').prepend(section);

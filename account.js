@@ -335,7 +335,7 @@
   /* ---------- синхронизация на прогреса ---------- */
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const rawSet = Storage.prototype.setItem;
-  function writeLocal(k, v) { try { rawSet.call(localStorage, k, JSON.stringify(v)); } catch (e) { } }
+  function writeLocal(k, v) { if (v == null) return; try { rawSet.call(localStorage, k, JSON.stringify(v)); } catch (e) { } }
   function mergeGuided(a, b) {
     if (!a) return b; if (!b) return a;
     const seen = new Set(), history = [];
