@@ -31,7 +31,7 @@
 Влизат от **👤 Вход → 🔑 Вход за учител / администратор** с потребителско име и парола.
 Създаваш ги ти в Supabase (паролите не стоят в кода, никой друг не ги вижда):
 1. **Authentication → Users → Add user → Create new user**
-   - Email: `admin@staff.predimstvo.app` (за учителката: `uchitel@staff.predimstvo.app`).
+   - Email: `admin@staff.predimstvo.app` (за учителката: `instruktor@staff.predimstvo.app`).
      Частта преди `@` е потребителското име за вход.
    - Password: измисли силна парола.
    - Отметни **Auto Confirm User**.
@@ -40,7 +40,7 @@
    update public.profiles p set role = 'admin', display_name = 'Администратор'
      from auth.users u where u.id = p.id and u.email = 'admin@staff.predimstvo.app';
    update public.profiles p set role = 'teacher', display_name = 'Учител'
-     from auth.users u where u.id = p.id and u.email = 'uchitel@staff.predimstvo.app';
+     from auth.users u where u.id = p.id and u.email = 'instruktor@staff.predimstvo.app';
    ```
 Парола се сменя само от администратора: Authentication → Users → потребителя → Reset/Update password.
 В профила всеки може да остави имейл за статистики и новини. Самото изпращане на имейли

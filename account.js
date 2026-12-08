@@ -90,7 +90,7 @@
     if (A.view === 'staff') {
       dlg.innerHTML = `<h3>Вход за учител / администратор</h3>${msg()}
         <form class="acc-form" data-acc-form="staff">
-          <label>Потребителско име (учител или админ)<input id="acc-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+          <label>Потребителско име (instruktor или admin)<input id="acc-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
           <label>Парола<input id="acc-pass" type="password" autocomplete="current-password" required></label>
           <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Влез</button>
         </form>
@@ -436,7 +436,7 @@
     }
     if (f === 'staff') {
       const typed = $('#acc-user').value.trim().toLowerCase().replace(/\s+/g, '');
-      const user = ({ 'учител': 'uchitel', 'учителка': 'uchitel', 'админ': 'admin', 'администратор': 'admin' })[typed] || typed;
+      const user = ({ 'учител': 'instruktor', 'учителка': 'instruktor', 'инструктор': 'instruktor', 'uchitel': 'instruktor', 'админ': 'admin', 'администратор': 'admin' })[typed] || typed;
       A.busy = true; draw();
       const res = await sb.auth.signInWithPassword({ email: user + STAFF_DOMAIN, password: ev.target.querySelector('#acc-pass')?.value || '' });
       A.busy = false;
