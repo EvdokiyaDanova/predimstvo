@@ -60,6 +60,7 @@
     .acc-trend{font-size:12.5px;white-space:nowrap}
     .acc-detail{padding:4px 12px 12px;border-top:1px solid var(--line,#ccd)}
     .acc-scroll{overflow-x:auto}
+    .acc-task{margin:0 0 4px;font-size:15px}
     .acc-good{color:var(--go,#1a7f37);font-weight:700}.acc-bad{color:var(--sign-red,#c22);font-weight:700}
   </style>`);
 
@@ -120,7 +121,7 @@
       <div class="acc-menu">
         <button class="btn ${n ? 'primary' : 'ghost'}" data-acc="inbox">🔔 Известия${n ? ' <span class="acc-badge">' + n + ' нови</span>' : ''}</button>
         <button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button>
-        <button class="btn ghost" data-acc="new-report">⚑ Отбележи задача като грешна</button>
+        <button class="btn ghost" data-acc="new-report">⚑ Отбележи отворената задача като грешна</button>
         <button class="btn ghost" data-acc="history">📜 История на корекциите</button>
         <button class="btn ghost" data-acc="contact">✉ Имейл за известия${p.contact_email ? ' <span class="small muted">(' + esc(p.contact_email) + ')</span>' : ''}</button>
         ${admin ? '<button class="btn ghost" data-acc="roles">👥 Роли на потребителите</button>' : ''}
@@ -189,15 +190,15 @@
     let body = '';
     if (A.kind === 'worksheet') {
       const w = W.find(x => String(x.id) === String(A.item));
-      body = `<label>Задача<select id="acc-item">${W.map(x => `<option value="${x.id}" ${w && String(x.id) === String(w.id) ? 'selected' : ''}>Кръстовище ${x.id}</option>`).join('')}${w ? '' : `<option selected>${esc(A.item)}</option>`}</select></label>`;
+      body = `<p class="acc-task">🚦 <b>${esc(w ? 'Кръстовище ' + w.id : (window.PriorityTrainer?.currentTitle?.() || itemName('worksheet', A.item)))}</b></p>`;
       if (!w) body += '<p class="small">Тази ситуация не е от листовете на курса – тук може само сигнал към администратора.</p>';
       else body += `<p class="small">Сега верният ред е: <b class="mono">${esc(w.key || '—')}</b>${w._origKey && w._origKey !== w.key ? `<br>Оригинал от листа: <span class="mono">${esc(w._origKey)}</span>` : ''}</p>
         <label>Верният ред (групи с „…“, коли със запетая)<input id="acc-key" value="${esc(w.key || '')}" placeholder="6 … 5 … 1,2 … 3"></label>`;
     } else {
       const q = currentQuestion();
-      body = `<label>Номер на въпроса<input id="acc-item" inputmode="numeric" value="${esc(A.item)}" placeholder="5159"></label>`;
+      body = `<p class="acc-task">📝 <b>Въпрос № ${esc(A.item)}</b></p>`;
       if (!A.questions) body += '<p class="small muted">Зареждам въпроса…</p>';
-      else if (!q) body += '<p class="small">Няма въпрос с този номер.</p>';
+      else if (!q) body += '<p class="small">Този въпрос не е намерен. Затвори и натисни ⚑ до въпроса.</p>';
       else body += `${thumb(q.image, 'Илюстрация към въпроса')}<p><b>${esc(q.q)}</b></p>
         <p class="small">Отметни <b>верните</b> отговори:</p>
         <div class="acc-form">${q.options.map((o, i) => `<label class="acc-opt"><input type="checkbox" name="acc-correct" value="${i}" ${q.correct.includes(i) ? 'checked' : ''}> <span>${esc(o)}${(q._origCorrect || []).includes(i) ? ' <span class="small muted">(верен по ИААА)</span>' : ''}${i >= q._origOptions.length ? ' <span class="small muted">(добавен от учител)</span>' : ''}</span></label>`).join('')}</div>
@@ -205,8 +206,7 @@
     }
     const hist = historyFor(A.kind, A.kind === 'worksheet' ? A.item : String(A.item).replace(/\D/g, ''));
     dlg.innerHTML = `<h3>⚑ Отбележи като грешна</h3>${msg()}
-      <div class="acc-row"><button class="opt ${A.kind === 'worksheet' ? 'on' : ''}" data-acc="kind-worksheet">Кръстовище</button><button class="opt ${A.kind === 'question' ? 'on' : ''}" data-acc="kind-question">Изпитен въпрос</button></div>
-      <form class="acc-form" data-acc-form="fix" style="margin-top:10px">${body}
+      <form class="acc-form" data-acc-form="fix">${body}
         <label>Обяснение защо това е верният отговор (виждат го курсистите)<textarea id="acc-note" rows="3" maxlength="1500" required placeholder="напр. 3 е на пътя без предимство, затова пропуска 5 (чл. 50, ал. 1 ЗДвП)"></textarea></label>
         <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Поправи – важи веднага за всички</button>
         <div class="acc-row"><button class="btn ghost" type="button" data-acc="only-report">Не знам верния – само сигнал</button>${hist.length ? '<button class="btn ghost" type="button" data-acc="revert">Върни оригинала</button>' : ''}</div>
