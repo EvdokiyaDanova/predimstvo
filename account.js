@@ -6,6 +6,8 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const KEYS = ['priority-guided-v1-release', 'priority-quiz-v1'];
+  const STAFF_DOMAIN = '@staff.predimstvo.app';
+  const isStaffLogin = u => String(u?.email || '').endsWith(STAFF_DOMAIN);
   const ROLE = { student: 'Курсист', teacher: 'Учител', admin: 'Администратор' };
   const configured = !!(cfg.url && cfg.anonKey && window.supabase);
   const sb = configured ? window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
@@ -72,15 +74,30 @@
     if (A.view === 'student' && isStaff()) return drawStudent();
     const p = A.profile || {};
     dlg.innerHTML = `<h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3>
-      <p class="small muted">${esc(A.user.email)}</p>${msg()}
+      <p class="small muted">${isStaffLogin(A.user) ? 'Служебен профил: ' + esc(A.user.email.replace(STAFF_DOMAIN, '')) : esc(A.user.email)}</p>${msg()}
       <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш.</p>
       <form class="acc-form" data-acc-form="name"><label>Име, което виждат учителите<input id="acc-name" value="${esc(p.display_name || '')}" maxlength="60" required></label><button class="btn ghost" type="submit">Запази името</button></form>
+      <form class="acc-form" data-acc-form="contact" style="margin-top:10px"><label>Имейл за известия (по желание)<input id="acc-contact" type="email" value="${esc(p.contact_email || '')}" placeholder="${isStaffLogin(A.user) ? 'имейл@пример.bg' : esc(A.user.email)}"></label>
+        <label class="acc-opt"><input type="checkbox" id="acc-nstats" ${p.notify_stats ? 'checked' : ''}> <span>Искам статистика за напредъка по имейл</span></label>
+        <label class="acc-opt"><input type="checkbox" id="acc-nnews" ${p.notify_news ? 'checked' : ''}> <span>Искам информационни имейли за приложението</span></label>
+        <button class="btn ghost" type="submit">Запази настройките за имейл</button></form>
       ${isStaff() ? `<div class="actions"><button class="btn primary" data-acc="inbox">🔔 Известия за грешки${openReports().length ? ' <span class="acc-badge">' + openReports().length + '</span>' : ''}</button></div><div class="actions"><button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button></div><div class="actions"><button class="btn ghost" data-acc="new-report">⚑ Сигнализирай грешка</button><button class="btn ghost" data-acc="fix">Корекции на отговорите</button></div><p class="small muted">Можеш да сигнализираш и направо от задачата – бутон ⚑ горе до часовника или до въпроса.</p>` : ''}
       ${p.role === 'admin' ? `<div class="actions"><button class="btn ghost" data-acc="roles">Роли на потребителите</button></div>` : ''}
       <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
   function drawLogin() {
+    if (A.view === 'staff') {
+      dlg.innerHTML = `<h3>Вход за учител / администратор</h3>${msg()}
+        <form class="acc-form" data-acc-form="staff">
+          <label>Потребителско име<input id="acc-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+          <label>Парола<input id="acc-pass" type="password" autocomplete="current-password" required></label>
+          <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Влез</button>
+        </form>
+        <p class="small muted">Служебните профили не са свързани с имейл. Създава ги администраторът.</p>
+        <div class="actions"><button class="link" data-acc="to-login">Вход за курсисти</button><button class="btn ghost" data-acc="close">Затвори</button></div>`;
+      return;
+    }
     const reg = A.view === 'register', reset = A.view === 'reset';
     dlg.innerHTML = `<h3>${reg ? 'Нов профил' : reset ? 'Нова парола' : 'Вход'}</h3>${msg()}
       <form class="acc-form" data-acc-form="${reg ? 'register' : reset ? 'reset' : 'login'}">
@@ -93,6 +110,7 @@
         ${reg || reset ? '<button class="link" data-acc="to-login">Имам профил – вход</button>' : '<button class="link" data-acc="to-register">Нов профил</button><button class="link" data-acc="to-reset">Забравена парола</button>'}
       </div>
       <p class="small muted">Без профил тренажорът работи, но резултатите остават само на това устройство.</p>
+      ${reg || reset ? '' : '<div class="actions"><button class="btn ghost" data-acc="to-staff">🔑 Вход за учител / администратор</button></div>'}
       <div class="actions"><button class="btn ghost" data-acc="close">Затвори</button></div>`;
   }
 
@@ -349,7 +367,8 @@
 
   /* ---------- сесия ---------- */
   async function loadProfile() {
-    const { data } = await sb.from('profiles').select('display_name,role').eq('id', A.user.id).maybeSingle();
+    let { data, error } = await sb.from('profiles').select('display_name,role,contact_email,notify_stats,notify_news').eq('id', A.user.id).maybeSingle();
+    if (error) ({ data } = await sb.from('profiles').select('display_name,role').eq('id', A.user.id).maybeSingle());
     A.profile = data || { display_name: A.user.email.split('@')[0], role: 'student' };
     document.body.classList.toggle('is-staff', isStaff());
     paintButton();
@@ -371,6 +390,7 @@
     if (a === 'to-register') { A.view = 'register'; return draw(); }
     if (a === 'to-login') { A.view = 'main'; return draw(); }
     if (a === 'to-reset') { A.view = 'reset'; return draw(); }
+    if (a === 'to-staff') { A.view = 'staff'; return draw(); }
     if (a === 'fix') { A.view = 'fix'; A.kind = 'worksheet'; A.item = '1'; return draw(); }
     if (a === 'roles') { A.view = 'roles'; return draw(); }
     if (a === 'new-report') { A.view = 'report'; A.kind = 'worksheet'; A.item = String(window.PriorityTrainer?.currentId?.() || '1'); return draw(); }
@@ -407,6 +427,22 @@
     const f = ev.target.dataset.accForm;
     if (f === 'fix') return saveFix(false);
     if (f === 'report') return sendReport();
+    if (f === 'contact') {
+      const v = { contact_email: $('#acc-contact').value.trim(), notify_stats: $('#acc-nstats').checked, notify_news: $('#acc-nnews').checked };
+      if ((v.notify_stats || v.notify_news) && !v.contact_email && isStaffLogin(A.user)) return say('Напиши имейл, на който да идват известията.');
+      const { error } = await sb.from('profiles').update(v).eq('id', A.user.id);
+      if (!error) Object.assign(A.profile, v);
+      return say(error ? 'Не се записа: ' + error.message : 'Настройките за имейл са записани.', !error);
+    }
+    if (f === 'staff') {
+      const user = $('#acc-user').value.trim().toLowerCase().replace(/\s+/g, '');
+      A.busy = true; draw();
+      const res = await sb.auth.signInWithPassword({ email: user + STAFF_DOMAIN, password: ev.target.querySelector('#acc-pass')?.value || '' });
+      A.busy = false;
+      if (res.error) { A.view = 'staff'; return say(res.error.message === 'Invalid login credentials' ? 'Грешно потребителско име или парола.' : res.error.message); }
+      await onSignedIn(res.data.user, true);
+      A.view = 'main'; return draw();
+    }
     if (f === 'name') {
       const name = $('#acc-name').value.trim(); if (!name) return;
       const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', A.user.id);

@@ -135,3 +135,11 @@ create policy "reports: staff resolve" on public.reports for update
 revoke update on public.reports from authenticated, anon;
 grant select, insert on public.reports to authenticated;
 grant update (status, answer, resolved_by, resolved_at) on public.reports to authenticated;
+
+-- 5. Имейл за известия (по желание, отделно от входа) ----------------------
+-- Служебните профили влизат с потребителско име (вътрешно <име>@staff.predimstvo.app),
+-- а тук всеки може да остави истински имейл за статистики и новини.
+alter table public.profiles add column if not exists contact_email text not null default '';
+alter table public.profiles add column if not exists notify_stats boolean not null default false;
+alter table public.profiles add column if not exists notify_news boolean not null default false;
+grant update (display_name, contact_email, notify_stats, notify_news) on public.profiles to authenticated;
