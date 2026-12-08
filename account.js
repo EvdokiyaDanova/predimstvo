@@ -287,7 +287,7 @@
     const dates = hist.map(h => h.date).concat(...Object.values(q).map(items => Object.values(items || {}).map(x => x.date))).filter(Boolean).sort();
     return { hist, timed, first, last, k, banks, per, unique: Object.keys(per).length, avgT: avg(timed), best: timed.length ? Math.min(...timed) : 0, lastActive: dates[dates.length - 1] || row.updated_at };
   }
-  const BANK = { categories: 'Категории', priority: 'Предимство' };
+  const BANK = { categories: 'Категории', priority: 'Предимство', 'priority-questions': 'Предимство', 'category-questions': 'Категории' };
   const trend = s => !s.k ? '<span class="muted">малко данни</span>' : s.last < s.first ? `<span class="acc-good">▼ ${mmss(s.first - s.last)} по-бързо</span>` : s.last > s.first ? `<span class="acc-bad">▲ ${mmss(s.last - s.first)} по-бавно</span>` : 'без промяна';
   async function drawStudents() {
     if (!A.students) {
