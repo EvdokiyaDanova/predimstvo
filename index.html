@@ -707,7 +707,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  }
  document.addEventListener('change',ev=>{const el=ev.target;if(el.dataset.ptField){T.answers[el.dataset.ptField]=el.value;T.feedback=null;draw();}if(el.dataset.ptPoint){el.checked?T.marks.add(el.dataset.ptPoint):T.marks.delete(el.dataset.ptPoint);T.feedback=null;draw();}});
  document.addEventListener('click',ev=>{
-   if(ev.target.closest('[data-theory]'))return;
+   if(ev.target.closest('[data-theory],[data-report]'))return;
    const b=ev.target.closest('button,[data-pt-car],[data-arm]');if(!b)return;
    if(section.contains(b)||dialog.contains(b))ev.stopImmediatePropagation();
    if(b.dataset.tab){tickClock();document.body.classList.toggle('pt-focused',b.dataset.tab==='priority');clearTimeout(T.runTimer);T.animation=-1;if(b.dataset.tab==='priority')draw();return;}
