@@ -290,7 +290,7 @@ details.why summary{font-weight:700;cursor:pointer}
   root.WORKSHEETS = W_;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="corrections.js?v=20261208e"></script>
+<script src="corrections.js?v=20261208f"></script>
 
 <script>/* SVG рисуване на кръстовище */
 (function (root) {
@@ -484,9 +484,9 @@ details.why summary{font-weight:700;cursor:pointer}
   root.Render = { render, GC, signSVG, lightSVG, plateSVG, geom, P };
 })(window);
 </script>
-<script src="geometry.js?v=20261208e"></script>
-<script src="rules.js?v=20261208e"></script>
-<script src="gen.js?v=20261208e"></script>
+<script src="geometry.js?v=20261208f"></script>
+<script src="rules.js?v=20261208f"></script>
+<script src="gen.js?v=20261208f"></script>
 <script>
 document.addEventListener('click',ev=>{const b=ev.target.closest('.tabbar [data-tab]');if(!b)return;document.querySelectorAll('.tabbar [data-tab]').forEach(x=>x.setAttribute('aria-current',x===b?'page':'false'));document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!=='v-'+b.dataset.tab);});
 </script>
@@ -511,7 +511,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  const keyGroups=s=>s.split('…').map(x=>x.split(',').map(n=>n.trim()).filter(Boolean));
  const canon=gs=>gs.filter(g=>g.length).map(g=>g.slice().sort().join(',')).join('|');
  // Място на знака: 1 е долу (вдясно от колата, която идва отдолу), после обратно на часовниковата стрелка.
- const direction=a=>{const k=x=>((x-270)%360+360)%360,arms=(T.sc&&T.sc.arms||[]).map(x=>x.a).sort((p,q)=>k(p)-k(q)),i=arms.indexOf(a);return 'Място '+(i>=0?i+1:Math.round(k(a)/90)%4+1);};
+ const direction=a=>'Място '+(Math.round((((a-270)%360+360)%360)/90)%4+1);
  const turns={L:'наляво',R:'надясно',S:'направо',U:'обратен завой'};
  function checkGroups(sc,groups){return root.PriorityRules.validate(sc,groups);}
  function curve(sc,c){
@@ -752,4 +752,4 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function openById(id){const i=bank.findIndex(x=>String(x.id)===String(id));if(i<0)return false;nav.click();reset(i);return true;}
  root.PriorityTrainer={bank,state:T,reset,draw,open:openById,currentId:()=>T.sc.id,currentTitle:()=>T.sc.title,snapshot:()=>{const svg=section.querySelector('#pt-scene svg');return svg?svg.outerHTML:'';}};
 })(typeof window==='undefined'?globalThis:window);
-</script><link rel="stylesheet" href="review.css?v=20261208e"><script src="theory.js?v=20261208e"></script><script src="explanations.js?v=20261208e"></script><script src="quizzes.js?v=20261208e"></script><script src="config.js?v=20261208e"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261208e"></script></body></html>
+</script><link rel="stylesheet" href="review.css?v=20261208f"><script src="theory.js?v=20261208f"></script><script src="explanations.js?v=20261208f"></script><script src="quizzes.js?v=20261208f"></script><script src="config.js?v=20261208f"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261208f"></script></body></html>
