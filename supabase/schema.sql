@@ -105,3 +105,33 @@ grant select on public.corrections to anon, authenticated;
 grant insert on public.corrections to authenticated;
 grant select, insert, update on public.progress to authenticated;
 grant select on public.profiles to authenticated;
+
+-- 4. Сигнали за грешка (учител/администратор → известия) -------------------
+-- Учителят маркира схема или въпрос като грешен и пише обяснение.
+-- Администраторът (и учителите) ги виждат като известия и ги затварят.
+create table if not exists public.reports (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('worksheet','question')),
+  item_id text not null,
+  note text not null check (length(trim(note)) > 0),
+  author uuid not null default auth.uid() references auth.users(id),
+  author_name text not null default '',
+  status text not null default 'open' check (status in ('open','fixed','rejected')),
+  answer text not null default '',
+  resolved_by text not null default '',
+  resolved_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists reports_status on public.reports (status, created_at desc);
+alter table public.reports enable row level security;
+drop policy if exists "reports: staff read" on public.reports;
+create policy "reports: staff read" on public.reports for select using (public.is_staff());
+drop policy if exists "reports: staff insert" on public.reports;
+create policy "reports: staff insert" on public.reports for insert
+  with check (public.is_staff() and author = auth.uid() and status = 'open');
+drop policy if exists "reports: staff resolve" on public.reports;
+create policy "reports: staff resolve" on public.reports for update
+  using (public.is_staff()) with check (public.is_staff());
+revoke update on public.reports from authenticated, anon;
+grant select, insert on public.reports to authenticated;
+grant update (status, answer, resolved_by, resolved_at) on public.reports to authenticated;

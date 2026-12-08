@@ -9,7 +9,9 @@
   const ROLE = { student: 'Курсист', teacher: 'Учител', admin: 'Администратор' };
   const configured = !!(cfg.url && cfg.anonKey && window.supabase);
   const sb = configured ? window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
-  const A = { user: null, profile: null, view: 'main', msg: '', busy: false, kind: 'worksheet', item: '1', questions: null };
+  const A = { user: null, profile: null, view: 'main', msg: '', busy: false, kind: 'worksheet', item: '1', questions: null, reports: [], students: null, student: null };
+  const itemName = (kind, id) => kind === 'worksheet' ? 'Кръстовище ' + id : 'Въпрос № ' + id;
+  const openReports = () => A.reports.filter(r => r.status === 'open');
 
   /* ---------- стил ---------- */
   document.head.insertAdjacentHTML('beforeend', `<style>
@@ -29,6 +31,16 @@
     .acc-opt{display:flex;gap:8px;align-items:flex-start;font-weight:500 !important;flex-direction:row !important}
     .acc-users{display:flex;flex-direction:column;gap:6px}
     .acc-users div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+    .staff-only{display:none !important}body.is-staff .staff-only{display:inline-flex !important}
+    .acc-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--sign-red,#d32);color:#fff;font:700 11px/18px inherit;text-align:center}
+    .acc-card{border:1.5px solid var(--line,#ccd);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+    .acc-card.open{border-color:var(--sign-red,#d32)}
+    .acc-card .acc-row button{flex:none}
+    .acc-card textarea{font:14px inherit;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line,#ccd)}
+    .acc-stu{width:100%;text-align:left;background:var(--surface,#fff);color:var(--ink,#111);cursor:pointer}
+    .acc-stu small{display:block;color:var(--muted,#667);font-weight:400}
+    .acc-tbl{width:100%;border-collapse:collapse;font-size:13px}.acc-tbl th,.acc-tbl td{padding:4px 6px;border-bottom:1px solid var(--line,#ccd);text-align:left}.acc-tbl td.n,.acc-tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+    .acc-good{color:var(--go,#1a7f37);font-weight:700}.acc-bad{color:var(--sign-red,#c22);font-weight:700}
   </style>`);
 
   /* ---------- UI ---------- */
@@ -39,7 +51,8 @@
   const dlg = document.createElement('dialog');
   dlg.className = 'pt-dlg acc-dlg'; dlg.id = 'acc-dialog'; document.body.append(dlg);
   function paintButton() {
-    btn.textContent = A.profile ? '👤 ' + (A.profile.display_name || 'Профил') : '👤 Вход';
+    const n = isStaff() ? openReports().length : 0;
+    btn.innerHTML = esc(A.profile ? '👤 ' + (A.profile.display_name || 'Профил') : '👤 Вход') + (n ? ' <span class="acc-badge" aria-label="' + n + ' нови известия">' + n + '</span>' : '');
   }
   const isStaff = () => A.profile && (A.profile.role === 'teacher' || A.profile.role === 'admin');
   const msg = () => A.msg ? `<p class="acc-msg ${A.msgOk ? 'ok' : ''}" role="status">${esc(A.msg)}</p>` : '';
@@ -53,12 +66,16 @@
     if (!A.user) return drawLogin();
     if (A.view === 'fix' && isStaff()) return drawFix();
     if (A.view === 'roles' && A.profile.role === 'admin') return drawRoles();
+    if (A.view === 'report' && isStaff()) return drawReport();
+    if (A.view === 'inbox' && isStaff()) return drawInbox();
+    if (A.view === 'students' && isStaff()) return drawStudents();
+    if (A.view === 'student' && isStaff()) return drawStudent();
     const p = A.profile || {};
     dlg.innerHTML = `<h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3>
       <p class="small muted">${esc(A.user.email)}</p>${msg()}
       <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш.</p>
       <form class="acc-form" data-acc-form="name"><label>Име, което виждат учителите<input id="acc-name" value="${esc(p.display_name || '')}" maxlength="60" required></label><button class="btn ghost" type="submit">Запази името</button></form>
-      ${isStaff() ? `<div class="actions"><button class="btn primary" data-acc="fix">Корекции на отговорите</button></div>` : ''}
+      ${isStaff() ? `<div class="actions"><button class="btn primary" data-acc="inbox">🔔 Известия за грешки${openReports().length ? ' <span class="acc-badge">' + openReports().length + '</span>' : ''}</button></div><div class="actions"><button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button></div><div class="actions"><button class="btn ghost" data-acc="new-report">⚑ Сигнализирай грешка</button><button class="btn ghost" data-acc="fix">Корекции на отговорите</button></div><p class="small muted">Можеш да сигнализираш и направо от задачата – бутон ⚑ горе до часовника или до въпроса.</p>` : ''}
       ${p.role === 'admin' ? `<div class="actions"><button class="btn ghost" data-acc="roles">Роли на потребителите</button></div>` : ''}
       <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
@@ -153,7 +170,115 @@
     A.busy = false;
     if (error) return say('Корекцията не се записа: ' + error.message);
     await refreshCorrections(false);
+    if (A.fromReport) { await sb.from('reports').update({ status: 'fixed', answer: 'Коригирано: ' + note, resolved_by: A.profile.display_name || A.user.email, resolved_at: new Date().toISOString() }).eq('id', A.fromReport); A.fromReport = null; await loadReports(); }
     say('Записано. Корекцията важи за всички след презареждане на страницата.', true);
+  }
+
+  /* ---- Сигнал за грешка (учител/администратор) ---- */
+  function drawReport() {
+    const W = window.WORKSHEETS || [];
+    const itemField = A.kind === 'worksheet'
+      ? `<label>Схема<select id="acc-ritem">${W.map(x => `<option value="${x.id}" ${String(x.id) === String(A.item) ? 'selected' : ''}>Кръстовище ${x.id}</option>`).join('')}${W.some(x => String(x.id) === String(A.item)) ? '' : `<option value="${esc(A.item)}" selected>${esc(A.item)}</option>`}</select></label>`
+      : `<label>Номер на въпроса (№ от екрана с въпроси)<input id="acc-ritem" inputmode="numeric" value="${esc(A.item)}" placeholder="5159" required></label>`;
+    dlg.innerHTML = `<h3>⚑ Сигнализирай грешка</h3>${msg()}
+      <div class="acc-row"><button class="opt ${A.kind === 'worksheet' ? 'on' : ''}" data-acc="rkind-worksheet">Кръстовище</button><button class="opt ${A.kind === 'question' ? 'on' : ''}" data-acc="rkind-question">Изпитен въпрос</button></div>
+      <form class="acc-form" data-acc-form="report" style="margin-top:10px">${itemField}
+        <label>Какво е грешно и какъв е верният отговор<textarea id="acc-rnote" rows="4" maxlength="1500" required placeholder="напр. 5 трябва да мине след 3, защото… (чл. … ЗДвП)"></textarea></label>
+        <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Изпрати сигнала</button>
+      </form>
+      <p class="small muted">Сигналът отива при администратора като известие. Отговорът за курсистите не се променя, докато някой не направи корекция.</p>
+      <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
+  }
+  async function sendReport() {
+    const note = ($('#acc-rnote')?.value || '').trim(), item = String($('#acc-ritem')?.value || '').replace(A.kind === 'question' ? /\D/g : /^$/, '').trim();
+    if (!item) return say('Избери кръстовище или въпрос.');
+    if (!note) return say('Опиши грешката.');
+    A.busy = true; draw();
+    const { error } = await sb.from('reports').insert({ kind: A.kind, item_id: item, note, author_name: A.profile.display_name || A.user.email });
+    A.busy = false;
+    if (error) return say('Сигналът не се изпрати: ' + error.message);
+    await loadReports();
+    A.view = 'main'; say('Сигналът за ' + itemName(A.kind, item) + ' е изпратен. Ще го видиш в „Известия“.', true);
+  }
+  async function loadReports() {
+    if (!isStaff()) { A.reports = []; return; }
+    const { data, error } = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(200);
+    A.reports = error || !data ? [] : data; A.reportsError = error ? error.message : '';
+    paintButton();
+  }
+  function reportCard(r) {
+    const closed = r.status !== 'open';
+    return `<div class="acc-card ${closed ? '' : 'open'}">
+      <div><b>${esc(itemName(r.kind, r.item_id))}</b> · <span class="small muted">${esc(r.author_name || '—')}, ${new Date(r.created_at).toLocaleString('bg-BG')}</span></div>
+      <div>${esc(r.note)}</div>
+      ${closed ? `<div class="small"><b>${r.status === 'fixed' ? '✓ Оправено' : '✕ Отхвърлено'}</b> от ${esc(r.resolved_by || '—')}${r.resolved_at ? ', ' + new Date(r.resolved_at).toLocaleDateString('bg-BG') : ''}${r.answer ? ' – ' + esc(r.answer) : ''}</div>`
+        : `<textarea data-acc-answer="${r.id}" rows="2" maxlength="600" placeholder="Отговор към учителя (по желание)"></textarea>
+      <div class="acc-row"><button class="btn primary" data-acc="goto-fix" data-id="${r.id}">Поправи отговора</button><button class="btn ghost" data-acc="resolve-fixed" data-id="${r.id}">✓ Оправено</button><button class="btn ghost" data-acc="resolve-rejected" data-id="${r.id}">✕ Не е грешка</button></div>`}
+    </div>`;
+  }
+  function drawInbox() {
+    const open = openReports(), closed = A.reports.filter(r => r.status !== 'open').slice(0, 30);
+    dlg.innerHTML = `<h3>🔔 Известия за грешки</h3>${msg()}
+      ${A.reportsError ? `<p class="acc-msg">Известията не се заредиха: ${esc(A.reportsError)}. Пусни отново supabase/schema.sql в Supabase → SQL Editor.</p>` : open.length ? open.map(reportCard).join('') : '<p class="acc-msg ok">Няма нови сигнали ✓</p>'}
+      ${closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(reportCard).join('')}</details>` : ''}
+      <div class="actions"><button class="btn ghost" data-acc="new-report">⚑ Нов сигнал</button><button class="btn ghost" data-acc="back">Назад</button></div>`;
+  }
+  async function resolveReport(id, status) {
+    const answer = (dlg.querySelector(`[data-acc-answer="${id}"]`)?.value || '').trim();
+    const { error } = await sb.from('reports').update({ status, answer, resolved_by: A.profile.display_name || A.user.email, resolved_at: new Date().toISOString() }).eq('id', id);
+    if (error) return say('Не се записа: ' + error.message);
+    await loadReports(); say(status === 'fixed' ? 'Отбелязано като оправено.' : 'Отбелязано: не е грешка.', true);
+  }
+
+  /* ---- Напредък на курсистите (учител/администратор) ---- */
+  const mmss = ms => { const t = Math.round(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  function summarize(row) {
+    const d = row.data || {}, g = d[KEYS[0]] || {}, q = d[KEYS[1]] || {};
+    const hist = (g.history || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const timed = hist.filter(h => h.decideMs > 0).map(h => h.decideMs);
+    const k = Math.min(5, Math.floor(timed.length / 2));
+    const first = k ? avg(timed.slice(0, k)) : 0, last = k ? avg(timed.slice(-k)) : 0;
+    const banks = {};
+    Object.entries(q).forEach(([bank, items]) => { const v = Object.values(items || {}); banks[bank] = { done: v.length, ok: v.filter(x => x.last).length, attempts: v.reduce((a, x) => a + (x.attempts || 0), 0) }; });
+    const per = {};
+    hist.forEach(h => { const p = per[h.id] || (per[h.id] = { title: h.title || ('Кръстовище ' + h.id), times: [], tries: 0, errors: 0 }); p.tries++; p.errors += h.errors || 0; if (h.decideMs > 0) p.times.push(h.decideMs); });
+    const dates = hist.map(h => h.date).concat(...Object.values(q).map(items => Object.values(items || {}).map(x => x.date))).filter(Boolean).sort();
+    return { hist, timed, first, last, k, banks, per, unique: Object.keys(per).length, avgT: avg(timed), best: timed.length ? Math.min(...timed) : 0, lastActive: dates[dates.length - 1] || row.updated_at };
+  }
+  const BANK = { categories: 'Категории', priority: 'Предимство' };
+  const trend = s => !s.k ? '<span class="muted">малко данни</span>' : s.last < s.first ? `<span class="acc-good">▼ ${mmss(s.first - s.last)} по-бързо</span>` : s.last > s.first ? `<span class="acc-bad">▲ ${mmss(s.last - s.first)} по-бавно</span>` : 'без промяна';
+  async function drawStudents() {
+    if (!A.students) {
+      dlg.innerHTML = `<h3>📊 Напредък на курсистите</h3><p class="small muted">Зареждам…</p>`;
+      const [p, g] = await Promise.all([sb.from('profiles').select('id,display_name,role,created_at'), sb.from('progress').select('user_id,data,updated_at')]);
+      if (p.error || g.error) return say('Не се зареди: ' + (p.error || g.error).message);
+      const prog = new Map((g.data || []).map(r => [r.user_id, r]));
+      A.students = (p.data || []).map(u => ({ ...u, s: summarize(prog.get(u.id) || { data: {}, updated_at: u.created_at }) }))
+        .sort((a, b) => String(b.s.lastActive || '').localeCompare(String(a.s.lastActive || '')));
+      if (A.view !== 'students') return;
+    }
+    dlg.innerHTML = `<h3>📊 Напредък на курсистите</h3>${msg()}
+      <p class="small muted">Време = колко бързо курсистът решава кой минава пръв. Тенденцията сравнява първите и последните до 5 решени кръстовища.</p>
+      <div class="acc-users">${A.students.map(u => `<button class="btn acc-stu" data-acc="student" data-id="${u.id}"><b>${esc(u.display_name || '—')}</b> ${u.role !== 'student' ? '<span class="acc-pill">' + ROLE[u.role] + '</span>' : ''}
+        <small>Кръстовища: ${u.s.hist.length} решени (${u.s.unique} различни) · средно ${u.s.timed.length ? mmss(u.s.avgT) : '—'} · ${trend(u.s)}</small>
+        <small>Тестове: ${Object.entries(u.s.banks).map(([b, v]) => `${BANK[b] || b} ${v.done} въпроса (${v.ok} верни)`).join(' · ') || 'няма'} · последно: ${u.s.lastActive ? new Date(u.s.lastActive).toLocaleDateString('bg-BG') : '—'}</small></button>`).join('')}</div>
+      <div class="actions"><button class="btn ghost" data-acc="refresh-students">Обнови</button><button class="btn ghost" data-acc="back">Назад</button></div>`;
+  }
+  function drawStudent() {
+    const u = (A.students || []).find(x => x.id === A.student); if (!u) { A.view = 'students'; return draw(); }
+    const s = u.s;
+    const rows = Object.entries(s.per).sort((a, b) => (+a[0] || 0) - (+b[0] || 0)).map(([, p]) => `<tr><td>${esc(p.title)}</td><td class="n">${p.tries}</td><td class="n">${p.times.length ? mmss(p.times[0]) : '—'}</td><td class="n">${p.times.length ? mmss(p.times[p.times.length - 1]) : '—'}</td><td class="n">${p.times.length ? mmss(Math.min(...p.times)) : '—'}</td><td class="n">${p.errors}</td></tr>`).join('');
+    const recent = s.hist.slice(-15).reverse().map(h => `<li>${new Date(h.date).toLocaleString('bg-BG')} – ${esc(h.title || 'Кръстовище ' + h.id)}: ${h.decideMs > 0 ? mmss(h.decideMs) : '—'}, ${h.errors || 0} грешни проверки</li>`).join('');
+    dlg.innerHTML = `<h3>${esc(u.display_name || '—')}</h3>
+      <div class="pt-stats-grid"><div><b>${s.hist.length}</b><span>решени кръстовища</span></div><div><b>${s.timed.length ? mmss(s.avgT) : '—'}</b><span>средно за решение</span></div><div><b>${s.best ? mmss(s.best) : '—'}</b><span>най-бързо</span></div></div>
+      <p class="small">Тенденция: ${trend(s)}${s.k ? ` (първите ${s.k}: ${mmss(s.first)}, последните ${s.k}: ${mmss(s.last)})` : ''}</p>
+      <h3 style="font-size:15px">Тестове</h3>
+      ${Object.keys(s.banks).length ? `<table class="acc-tbl"><tr><th>Раздел</th><th class="n">въпроси</th><th class="n">верни сега</th><th class="n">опити</th></tr>${Object.entries(s.banks).map(([b, v]) => `<tr><td>${BANK[b] || esc(b)}</td><td class="n">${v.done}</td><td class="n">${v.ok}</td><td class="n">${v.attempts}</td></tr>`).join('')}</table>` : '<p class="small muted">Още не е решавал тестове.</p>'}
+      <h3 style="font-size:15px">По кръстовища</h3>
+      ${rows ? `<table class="acc-tbl"><tr><th>Кръстовище</th><th class="n">пъти</th><th class="n">първо</th><th class="n">последно</th><th class="n">най-бързо</th><th class="n">грешки</th></tr>${rows}</table>` : '<p class="small muted">Още не е решавал кръстовища.</p>'}
+      ${recent ? `<details><summary class="small">Последни опити</summary><ol class="acc-hist">${recent}</ol></details>` : ''}
+      <div class="actions"><button class="btn ghost" data-acc="students">Назад</button></div>`;
   }
 
   /* ---- Роли (само администратор) ---- */
@@ -226,7 +351,9 @@
   async function loadProfile() {
     const { data } = await sb.from('profiles').select('display_name,role').eq('id', A.user.id).maybeSingle();
     A.profile = data || { display_name: A.user.email.split('@')[0], role: 'student' };
+    document.body.classList.toggle('is-staff', isStaff());
     paintButton();
+    if (isStaff()) loadReports();
   }
   async function onSignedIn(user, fresh) {
     A.user = user; await loadProfile();
@@ -246,7 +373,16 @@
     if (a === 'to-reset') { A.view = 'reset'; return draw(); }
     if (a === 'fix') { A.view = 'fix'; A.kind = 'worksheet'; A.item = '1'; return draw(); }
     if (a === 'roles') { A.view = 'roles'; return draw(); }
-    if (a === 'back') { A.view = A.view === 'fix' || A.view === 'roles' ? 'main' : 'main'; return draw(); }
+    if (a === 'new-report') { A.view = 'report'; A.kind = 'worksheet'; A.item = String(window.PriorityTrainer?.currentId?.() || '1'); return draw(); }
+    if (a === 'rkind-worksheet') { A.kind = 'worksheet'; A.item = '1'; return draw(); }
+    if (a === 'rkind-question') { A.kind = 'question'; A.item = ''; return draw(); }
+    if (a === 'inbox') { A.view = 'inbox'; draw(); await loadReports(); if (A.view === 'inbox') draw(); return; }
+    if (a === 'students') { A.view = 'students'; return draw(); }
+    if (a === 'refresh-students') { A.students = null; return draw(); }
+    if (a === 'student') { A.view = 'student'; A.student = b.dataset.id; return draw(); }
+    if (a === 'resolve-fixed' || a === 'resolve-rejected') return resolveReport(+b.dataset.id, a === 'resolve-fixed' ? 'fixed' : 'rejected');
+    if (a === 'goto-fix') { const r = A.reports.find(x => x.id === +b.dataset.id); A.view = 'fix'; A.kind = r.kind; A.item = r.item_id; A.fromReport = r.id; return draw(); }
+    if (a === 'back') { A.view = A.view === 'fix' && A.fromReport ? 'inbox' : 'main'; A.fromReport = null; return draw(); }
     if (a === 'kind-worksheet') { A.kind = 'worksheet'; A.item = '1'; return draw(); }
     if (a === 'kind-question') { A.kind = 'question'; A.item = ''; return draw(); }
     if (a === 'revert') return saveFix(true);
@@ -259,6 +395,7 @@
   dlg.addEventListener('change', async ev => {
     const t = ev.target;
     if (t.id === 'acc-item' && A.kind === 'worksheet') { A.item = t.value; return draw(); }
+    if (t.id === 'acc-ritem') { A.item = t.value; return; }
     if (t.dataset.accRole) {
       const { error } = await sb.rpc('set_role', { target: t.dataset.accRole, new_role: t.value });
       say(error ? 'Ролята не се смени: ' + error.message : 'Ролята е сменена.', !error);
@@ -269,6 +406,7 @@
     ev.preventDefault();
     const f = ev.target.dataset.accForm;
     if (f === 'fix') return saveFix(false);
+    if (f === 'report') return sendReport();
     if (f === 'name') {
       const name = $('#acc-name').value.trim(); if (!name) return;
       const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', A.user.id);
@@ -289,6 +427,13 @@
     await onSignedIn(res.data.user, true);
     A.view = 'main'; draw();
   });
+
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-report]'); if (!b || !isStaff()) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const [kind, item] = b.dataset.report.split(':');
+    A.msg = ''; A.view = 'report'; A.kind = kind; A.item = item; draw(); dlg.showModal();
+  }, true);
 
   /* ---------- старт ---------- */
   paintButton();
