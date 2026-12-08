@@ -17,7 +17,13 @@
 
   /* ---------- стил ---------- */
   document.head.insertAdjacentHTML('beforeend', `<style>
-    .acc-btn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:transparent;color:#fff;border:1.5px solid #fff;border-radius:999px;padding:3px 10px;font:600 13px inherit;cursor:pointer;max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .acc-btn{margin-left:auto;display:inline-flex;align-items:center;gap:7px;background:#fff;color:#1d232b;border:0;border-radius:999px;padding:4px 12px 4px 4px;font:700 13.5px inherit;cursor:pointer;max-width:55vw;box-shadow:0 1px 3px rgba(0,0,0,.25);white-space:nowrap}
+    .acc-btn:hover{background:#f4f6f2}
+    .acc-ava{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--sign-yellow,#f6c400);color:#1d232b}
+    .acc-ava svg{width:16px;height:16px}
+    .acc-name{overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;line-height:1.1;text-align:left}
+    .acc-name small{font-weight:600;font-size:10.5px;color:#5b6570}
+    .acc-btn .acc-badge{margin-left:2px}
     .top .cat{margin-left:8px;white-space:nowrap}@media (max-width:420px){.top .cat{display:none}.top h1{font-size:15px}}
     .acc-dlg{width:min(520px,calc(100vw - 24px));max-height:88vh;overflow:auto}
     .acc-dlg h3{margin:0 0 10px}
@@ -73,7 +79,10 @@
   dlg.className = 'pt-dlg acc-dlg'; dlg.id = 'acc-dialog'; document.body.append(dlg);
   function paintButton() {
     const n = A.user ? noticeCount() : 0;
-    btn.innerHTML = esc(A.profile ? '👤 ' + (A.profile.display_name || 'Профил') : '👤 Вход') + (n ? ' <span class="acc-badge" aria-label="' + n + ' нови известия">' + n + '</span>' : '');
+    const icon = '<span class="acc-ava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7.2 8.5-7.2s7.9 2.6 8.5 7.2z"/></svg></span>';
+    const label = A.profile ? `<span class="acc-name">${esc(A.profile.display_name || 'Профил')}<small>${isStaff() ? ROLE[A.profile.role] : 'Моят профил'}</small></span>` : '<span class="acc-name">Вход</span>';
+    btn.innerHTML = icon + label + (n ? ' <span class="acc-badge" aria-label="' + n + ' нови известия">🔔 ' + n + '</span>' : '');
+    btn.title = n ? n + ' нови известия' : 'Профил';
   }
   const isStaff = () => A.profile && (A.profile.role === 'teacher' || A.profile.role === 'admin');
   const msg = () => A.msg ? `<p class="acc-msg ${A.msgOk ? 'ok' : ''}" role="status">${esc(A.msg)}</p>` : '';

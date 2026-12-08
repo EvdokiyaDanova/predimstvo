@@ -290,7 +290,7 @@ details.why summary{font-weight:700;cursor:pointer}
   root.WORKSHEETS = W_;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="corrections.js?v=20261208g"></script>
+<script src="corrections.js?v=20261208h"></script>
 
 <script>/* SVG рисуване на кръстовище */
 (function (root) {
@@ -484,9 +484,9 @@ details.why summary{font-weight:700;cursor:pointer}
   root.Render = { render, GC, signSVG, lightSVG, plateSVG, geom, P };
 })(window);
 </script>
-<script src="geometry.js?v=20261208g"></script>
-<script src="rules.js?v=20261208g"></script>
-<script src="gen.js?v=20261208g"></script>
+<script src="geometry.js?v=20261208h"></script>
+<script src="rules.js?v=20261208h"></script>
+<script src="gen.js?v=20261208h"></script>
 <script>
 document.addEventListener('click',ev=>{const b=ev.target.closest('.tabbar [data-tab]');if(!b)return;document.querySelectorAll('.tabbar [data-tab]').forEach(x=>x.setAttribute('aria-current',x===b?'page':'false'));document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!=='v-'+b.dataset.tab);});
 </script>
@@ -680,7 +680,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function fitBoard(){const controls=$('#pt-controls'),area=$('#pt-scene-area'),header=$('header'),tabs=$('.tabbar');if(controls&&area)area.style.bottom=(controls.offsetHeight+6)+'px';document.body.style.setProperty('--pt-header',(header?.offsetHeight||44)+'px');document.body.style.setProperty('--pt-nav',(tabs?.offsetHeight||64)+'px');const map=$('#pt-scene'),img=map?.querySelector('img');if(map){const ratio=img?440/530:1,w=Math.min(map.clientWidth,map.clientHeight*ratio),h=w/ratio;map.querySelectorAll('.pt-pin').forEach(pin=>{if(!pin.dataset.x){pin.dataset.x=parseFloat(pin.style.left);pin.dataset.y=parseFloat(pin.style.top);}pin.style.left=((map.clientWidth-w)/2+Number(pin.dataset.x)*w/100)+'px';pin.style.top=((map.clientHeight-h)/2+Number(pin.dataset.y)*h/100)+'px';});}}
  function draw(){
    layoutObserver.disconnect();const sc=T.sc;if(sc.layout&&T.step<2){T.step=2;T.quick=true;}
-   section.innerHTML=`<div class="pt-toolbar"><button class="chip pt-picker" data-pt-act="picker">${esc(sc.custom?'Още ситуации':sc.title)} ▾</button><span class="pt-live" id="pt-clock" aria-label="Време за решение кой минава пръв" title="Време за решение кой минава пръв">${timeText(T.elapsed)}</span><button class="chip staff-only" data-report="worksheet:${esc(String(sc.id))}" aria-label="Сигнализирай грешка в тази задача" title="Отбележи грешка">⚑</button><button class="chip student-only" data-ask="worksheet:${esc(String(sc.id))}" aria-label="Задай въпрос на учителя" title="Задай въпрос на учителя">💬</button><button class="chip" data-pt-act="stats" aria-label="Статистика">▥ ${Object.keys(T.completed).length}/${scoredTotal}</button><button class="chip pt-help" data-theory="${stepTopic()}" aria-label="Теория">📖</button><button class="chip pt-help" data-pt-act="help" aria-label="Обяснение">?</button></div><div class="pt-steps" aria-label="Стъпки">${stepNames.map((name,i)=>`<button class="pt-step ${i<T.step?'complete':''}" aria-current="${i===T.step?'step':'false'}" data-pt-step="${i}" ${i>T.step&&i!==2?'disabled':''}>${i+1}. ${name}</button>`).join('')}</div><div class="pt-board"><div class="pt-scene-area" id="pt-scene-area">${scene()}</div>${T.feedback?`<div class="pt-toast-wrap"><button class="pt-toast ${T.feedback.ok?'ok':'bad'}" data-pt-act="feedback-info" role="status" aria-live="polite">${T.feedback.ok?'✓':'!'} ${esc(T.feedback.lines[0])}<small>Докосни за обяснение${T.feedback.ok?'':' · часовникът е спрян, докато четеш'}</small></button><button class="pt-toast-x" data-pt-act="close-feedback" aria-label="Затвори" title="Затвори">✕</button></div>`:''}<div class="pt-controls pt-stage pt-step-${T.step}" id="pt-controls">${[stage0,stage1,stage2][T.step]()}</div></div>`;
+   section.innerHTML=`<div class="pt-toolbar"><button class="chip pt-picker" data-pt-act="picker">${esc(sc.custom?'Още ситуации':sc.title)} ▾</button><span class="pt-live" id="pt-clock" aria-label="Време за решение кой минава пръв" title="Време за решение кой минава пръв">${timeText(T.elapsed)}</span><button class="chip staff-only" data-report="worksheet:${esc(String(sc.id))}" aria-label="Сигнализирай грешка в тази задача" title="Отбележи грешка">⚑</button><button class="chip student-only" data-ask="worksheet:${esc(String(sc.id))}" aria-label="Задай въпрос на учителя" title="Задай въпрос на учителя">💬 Въпрос?</button><button class="chip" data-pt-act="stats" aria-label="Статистика">▥ ${Object.keys(T.completed).length}/${scoredTotal}</button><button class="chip pt-help" data-theory="${stepTopic()}" aria-label="Теория">📖</button><button class="chip pt-help" data-pt-act="help" aria-label="Обяснение">?</button></div><div class="pt-steps" aria-label="Стъпки">${stepNames.map((name,i)=>`<button class="pt-step ${i<T.step?'complete':''}" aria-current="${i===T.step?'step':'false'}" data-pt-step="${i}" ${i>T.step&&i!==2?'disabled':''}>${i+1}. ${name}</button>`).join('')}</div><div class="pt-board"><div class="pt-scene-area" id="pt-scene-area">${scene()}</div>${T.feedback?`<div class="pt-toast-wrap"><button class="pt-toast ${T.feedback.ok?'ok':'bad'}" data-pt-act="feedback-info" role="status" aria-live="polite">${T.feedback.ok?'✓':'!'} ${esc(T.feedback.lines[0])}<small>Докосни за обяснение${T.feedback.ok?'':' · часовникът е спрян, докато четеш'}</small></button><button class="pt-toast-x" data-pt-act="close-feedback" aria-label="Затвори" title="Затвори">✕</button></div>`:''}<div class="pt-controls pt-stage pt-step-${T.step}" id="pt-controls">${[stage0,stage1,stage2][T.step]()}</div></div>`;
    const controls=$('#pt-controls');if(controls)layoutObserver.observe(controls);layoutObserver.observe(section);fitBoard();
  }
  function stepTopic(){const sc=T.sc;if(sc.layout)return 'carriageways';return T.step===0?'types':T.step===1?'missing':sc.control==='lights'?'lights':'order';}
@@ -752,4 +752,4 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function openById(id){const i=bank.findIndex(x=>String(x.id)===String(id));if(i<0)return false;nav.click();reset(i);return true;}
  root.PriorityTrainer={bank,state:T,reset,draw,open:openById,currentId:()=>T.sc.id,currentTitle:()=>T.sc.title,snapshot:()=>{const svg=section.querySelector('#pt-scene svg');return svg?svg.outerHTML:'';}};
 })(typeof window==='undefined'?globalThis:window);
-</script><link rel="stylesheet" href="review.css?v=20261208g"><script src="theory.js?v=20261208g"></script><script src="explanations.js?v=20261208g"></script><script src="quizzes.js?v=20261208g"></script><script src="config.js?v=20261208g"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261208g"></script></body></html>
+</script><link rel="stylesheet" href="review.css?v=20261208h"><script src="theory.js?v=20261208h"></script><script src="explanations.js?v=20261208h"></script><script src="quizzes.js?v=20261208h"></script><script src="config.js?v=20261208h"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261208h"></script></body></html>
