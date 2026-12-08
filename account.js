@@ -33,6 +33,7 @@
     .acc-opt{display:flex;gap:8px;align-items:flex-start;font-weight:500 !important;flex-direction:row !important}
     .acc-users{display:flex;flex-direction:column;gap:6px}
     .acc-users div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+    .acc-menu{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}.acc-menu .btn{width:100%;text-align:left;justify-content:flex-start;padding:12px 14px;font-size:15px}
     .staff-only{display:none !important}body.is-staff .staff-only{display:inline-flex !important}
     .acc-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--sign-red,#d32);color:#fff;font:700 11px/18px inherit;text-align:center}
     .acc-card{border:1.5px solid var(--line,#ccd);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px;font-size:14px}
@@ -72,7 +73,9 @@
     if (A.view === 'inbox' && isStaff()) return drawInbox();
     if (A.view === 'students' && isStaff()) return drawStudents();
     if (A.view === 'student' && isStaff()) return drawStudent();
+    if (A.view === 'contact') { dlg.innerHTML = `<h3>✉ Имейл за известия</h3>${msg()}<p class="small">${isStaff() ? 'Напиши имейл, ако искаш да получаваш известия за сигнали и статистика за курсистите.' : 'По желание.'}</p>${contactForm(A.profile || {})}<div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`; return; }
     const p = A.profile || {};
+    if (isStaff()) return drawStaffMenu(p);
     dlg.innerHTML = `<h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3>
       <p class="small muted">${isStaffLogin(A.user) ? 'Служебен профил: ' + esc(A.user.email.replace(STAFF_DOMAIN, '')) : esc(A.user.email)}</p>${msg()}
       <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш.</p>
@@ -81,8 +84,28 @@
         <label class="acc-opt"><input type="checkbox" id="acc-nstats" ${p.notify_stats ? 'checked' : ''}> <span>Искам статистика за напредъка по имейл</span></label>
         <label class="acc-opt"><input type="checkbox" id="acc-nnews" ${p.notify_news ? 'checked' : ''}> <span>Искам информационни имейли за приложението</span></label>
         <button class="btn ghost" type="submit">Запази настройките за имейл</button></form>
-      ${isStaff() ? `<div class="actions"><button class="btn primary" data-acc="inbox">🔔 Известия за грешки${openReports().length ? ' <span class="acc-badge">' + openReports().length + '</span>' : ''}</button></div><div class="actions"><button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button></div><div class="actions"><button class="btn ghost" data-acc="new-report">⚑ Сигнализирай грешка</button><button class="btn ghost" data-acc="fix">Корекции на отговорите</button></div><p class="small muted">Можеш да сигнализираш и направо от задачата – бутон ⚑ горе до часовника или до въпроса.</p>` : ''}
-      ${p.role === 'admin' ? `<div class="actions"><button class="btn ghost" data-acc="roles">Роли на потребителите</button></div>` : ''}
+      <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
+  }
+
+  function contactForm(p) {
+    return `<form class="acc-form" data-acc-form="contact"><label>Имейл за известия (по желание)<input id="acc-contact" type="email" value="${esc(p.contact_email || '')}" placeholder="${isStaffLogin(A.user) ? 'имейл@пример.bg' : esc(A.user.email)}"></label>
+        <label class="acc-opt"><input type="checkbox" id="acc-nstats" ${p.notify_stats ? 'checked' : ''}> <span>Искам статистика за напредъка по имейл</span></label>
+        <label class="acc-opt"><input type="checkbox" id="acc-nnews" ${p.notify_news ? 'checked' : ''}> <span>Искам информационни имейли за приложението</span></label>
+        <button class="btn ghost" type="submit">Запази</button></form>`;
+  }
+  // Меню за учител и администратор – само служебните действия.
+  function drawStaffMenu(p) {
+    const n = openReports().length, admin = p.role === 'admin';
+    dlg.innerHTML = `<h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role]}</span></h3>${msg()}
+      <div class="acc-menu">
+        <button class="btn ${n ? 'primary' : 'ghost'}" data-acc="inbox">🔔 Известия за грешки${n ? ' <span class="acc-badge">' + n + ' нови</span>' : ''}</button>
+        <button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button>
+        <button class="btn ghost" data-acc="new-report">⚑ Сигнализирай грешка</button>
+        <button class="btn ghost" data-acc="fix">✎ Поправи верен отговор</button>
+        <button class="btn ghost" data-acc="contact">✉ Имейл за известия${p.contact_email ? ' <span class="small muted">(' + esc(p.contact_email) + ')</span>' : ''}</button>
+        ${admin ? '<button class="btn ghost" data-acc="roles">👥 Роли на потребителите</button>' : ''}
+      </div>
+      <p class="small muted">${admin ? 'Тук идват сигналите от инструктора.' : 'Видиш ли грешка в задача или въпрос – натисни ⚑ горе до него и напиши какво не е наред.'}</p>
       <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
@@ -398,6 +421,7 @@
     if (a === 'rkind-question') { A.kind = 'question'; A.item = ''; return draw(); }
     if (a === 'inbox') { A.view = 'inbox'; draw(); await loadReports(); if (A.view === 'inbox') draw(); return; }
     if (a === 'students') { A.view = 'students'; return draw(); }
+    if (a === 'contact') { A.view = 'contact'; return draw(); }
     if (a === 'refresh-students') { A.students = null; return draw(); }
     if (a === 'student') { A.view = 'student'; A.student = b.dataset.id; return draw(); }
     if (a === 'resolve-fixed' || a === 'resolve-rejected') return resolveReport(+b.dataset.id, a === 'resolve-fixed' ? 'fixed' : 'rejected');
