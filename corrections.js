@@ -34,11 +34,14 @@
     const map = latest(list);
     ['categories', 'priority'].forEach(k => (data[k] || []).forEach(q => {
       if (q._origCorrect === undefined) q._origCorrect = q.correct.slice();
+      if (q._origOptions === undefined) q._origOptions = q.options.slice();
       const r = map.get('question:' + q.id);
+      // Учителят може да добави верен отговор, който липсва в изпитния въпрос.
+      q.options = q._origOptions.concat(r && r.value && Array.isArray(r.value.added) ? r.value.added.filter(Boolean).map(String) : []);
       if (r && r.value && Array.isArray(r.value.correct) && r.value.correct.length) {
         q.correct = r.value.correct.filter(i => i >= 0 && i < q.options.length);
         q.correction = { note: r.note, by: r.author_name, at: r.created_at };
-      }
+      } else { q.correct = q._origCorrect.slice(); q.correction = null; }
     }));
     return data;
   }

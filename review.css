@@ -16,3 +16,5 @@
 .th-table{border-collapse:collapse;width:100%;font-size:12.5px}.th-table th,.th-table td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}.th-table td:first-child{font-weight:800;white-space:nowrap}.th-table td:last-child{text-align:center;min-width:42px}
 .th-signs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 10px}.th-signs figure{margin:0;display:flex;gap:8px;align-items:center;font-size:12px;line-height:1.3}.th-signs svg{width:40px;height:40px;flex:none}
 .quiz-theory{display:block;margin-top:6px;border:0;background:none;color:var(--link,#1d4ed8);font:600 13px var(--body);padding:2px 0;text-decoration:underline;cursor:pointer}
+
+.quiz-fixed{font-size:12px;font-weight:700;color:var(--ink);background:var(--ok-bg,#e6f6ea);border:1px solid var(--go,#1a7f37);padding:1px 7px;border-radius:6px;margin-left:6px}

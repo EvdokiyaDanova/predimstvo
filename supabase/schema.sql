@@ -143,3 +143,55 @@ alter table public.profiles add column if not exists contact_email text not null
 alter table public.profiles add column if not exists notify_stats boolean not null default false;
 alter table public.profiles add column if not exists notify_news boolean not null default false;
 grant update (display_name, contact_email, notify_stats, notify_news) on public.profiles to authenticated;
+
+-- 6. Кога администраторът последно е видял корекциите на учителите ---------
+alter table public.profiles add column if not exists seen_at timestamptz not null default now();
+grant update (display_name, contact_email, notify_stats, notify_news, seen_at) on public.profiles to authenticated;
+
+-- 7. Въпроси на курсистите към учителя (с отговорите) ----------------------
+create table if not exists public.asks (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  user_name text not null default '',
+  kind text not null check (kind in ('worksheet','question')),
+  item_id text not null,
+  item_title text not null default '',
+  image text not null default '',
+  snapshot text not null default '' check (length(snapshot) < 300000),
+  body text not null check (length(trim(body)) > 0 and length(body) <= 2000),
+  answer text not null default '',
+  answered_by text not null default '',
+  answered_at timestamptz,
+  student_seen boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists asks_user on public.asks (user_id, created_at desc);
+create index if not exists asks_open on public.asks (answered_at, created_at desc);
+alter table public.asks enable row level security;
+drop policy if exists "asks: own or staff read" on public.asks;
+create policy "asks: own or staff read" on public.asks for select
+  using (user_id = auth.uid() or public.is_staff());
+drop policy if exists "asks: own insert" on public.asks;
+create policy "asks: own insert" on public.asks for insert
+  with check (user_id = auth.uid() and answer = '' and answered_at is null);
+-- Няма директни промени: отговор и „видяно“ минават през функциите по-долу.
+revoke update, delete on public.asks from authenticated, anon;
+grant select, insert on public.asks to authenticated;
+
+create or replace function public.answer_ask(ask_id bigint, txt text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'Само учител или администратор отговаря'; end if;
+  if length(trim(coalesce(txt, ''))) = 0 then raise exception 'Празен отговор'; end if;
+  update public.asks set answer = trim(txt),
+    answered_by = coalesce((select display_name from public.profiles where id = auth.uid()), ''),
+    answered_at = now(), student_seen = false
+  where id = ask_id;
+end $$;
+revoke execute on function public.answer_ask(bigint, text) from anon;
+
+create or replace function public.asks_seen() returns void
+language sql security definer set search_path = public as $$
+  update public.asks set student_seen = true where user_id = auth.uid() and not student_seen
+$$;
+revoke execute on function public.asks_seen() from anon;
