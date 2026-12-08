@@ -8,7 +8,7 @@ const dir='',ctx=vm.createContext({console});ctx.window=ctx;
 let checks=0;const test=(name,fn)=>{try{fn();checks++;}catch(e){throw new Error(name+': '+e.message,{cause:e});}};
 const page=fs.readFileSync(dir+'index.html','utf8');
 for(const m of page.matchAll(/<script(?: src="([^"]+)")?[^>]*>([\s\S]*?)<\/script>/g)){
- if(m[1]){if(['geometry.js','rules.js','gen.js'].includes(m[1]))vm.runInContext(fs.readFileSync(dir+m[1],'utf8'),ctx);continue;}
+ if(m[1]){const f=m[1].split('?')[0];if(['geometry.js','rules.js','gen.js'].includes(f))vm.runInContext(fs.readFileSync(dir+f,'utf8'),ctx);continue;}
  const b=m[2];new vm.Script(b);if(['root.Engine =','root.WORKSHEETS =','root.Render =','root.PriorityCore='].some(x=>b.includes(x)))vm.runInContext(b,ctx);
 }
 new vm.Script(fs.readFileSync(dir+'quizzes.js','utf8'));
