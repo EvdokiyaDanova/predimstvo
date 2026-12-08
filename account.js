@@ -66,6 +66,8 @@
     .acc-trend{font-size:12.5px;white-space:nowrap}
     .acc-detail{padding:4px 12px 12px;border-top:1px solid var(--line,#ccd)}
     .acc-scroll{overflow-x:auto}
+    .acc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.acc-head h3{margin:0 0 10px}
+    .acc-out{flex:none;border:1.5px solid var(--sign-red,#c22);color:var(--sign-red,#c22);background:transparent;border-radius:999px;padding:5px 12px;font:700 13px inherit;cursor:pointer}.acc-out:hover{background:var(--bad-bg,#fdecec)}
     .acc-task{margin:0 0 4px;font-size:15px}
     .acc-good{color:var(--go,#1a7f37);font-weight:700}.acc-bad{color:var(--sign-red,#c22);font-weight:700}
   </style>`);
@@ -105,7 +107,7 @@
     if (A.view === 'contact') { dlg.innerHTML = `<h3>✉ Имейл за известия</h3>${msg()}<p class="small">${isStaff() ? 'Напиши имейл, ако искаш да получаваш известия за сигнали и статистика за курсистите.' : 'По желание.'}</p>${contactForm(A.profile || {})}<div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`; return; }
     const p = A.profile || {};
     if (isStaff()) return drawStaffMenu(p);
-    dlg.innerHTML = `<h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3>
+    dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>
       <p class="small muted">${isStaffLogin(A.user) ? 'Служебен профил: ' + esc(A.user.email.replace(STAFF_DOMAIN, '')) : esc(A.user.email)}</p>${msg()}
       <div class="acc-menu"><button class="btn ${newAnswers().length ? 'primary' : 'ghost'}" data-acc="myasks">💬 Моите въпроси към учителя${newAnswers().length ? ' <span class="acc-badge">' + newAnswers().length + ' нов отговор</span>' : ''}</button></div>
       <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш. Имаш въпрос за задача? Натисни 💬 горе до нея.</p>
@@ -126,7 +128,7 @@
   // Меню за учител и администратор – само служебните действия.
   function drawStaffMenu(p) {
     const n = noticeCount(), admin = p.role === 'admin';
-    dlg.innerHTML = `<h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role]}</span></h3>${msg()}
+    dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role]}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>${msg()}
       <div class="acc-menu">
         <button class="btn ${n ? 'primary' : 'ghost'}" data-acc="inbox">🔔 Известия${n ? ' <span class="acc-badge">' + n + ' нови</span>' : ''}</button>
         <button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button>
