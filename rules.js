@@ -6,7 +6,7 @@
  'use strict';
  const E=root.Engine;
  const participants=sc=>sc.cars.concat(sc.walkers||[]);
- const messages={signs:'Път без предимство: пропускаш движещите се по пътя с предимство (чл. 50, ал. 1 ЗДвП).',extra:'Допълнителна зелена стрелка: пропускаш преминаващите през кръстовището (чл. 32 ППЗДвП).',tram:'При едновременно разрешено преминаване нерелсовото ППС пропуска релсовото (чл. 8, ал. 2 и чл. 48 ЗДвП).',right:'Пропускаш идващия отдясно на равнозначни пътища или между пътища с еднакъв статут (чл. 48 и чл. 50, ал. 2 ЗДвП).',left:'При ляв завой пропускаш насрещно движещия се участник с конфликтна траектория (чл. 37, ал. 1 ЗДвП).',uturn:'При обратен завой пропускаш насрещно движещите се (чл. 38, ал. 2 ЗДвП).',lane:'Пресичаш траектория от съседна лента: пропускаш участника, чийто път пресичаш (чл. 25, чл. 35, ал. 2 и чл. 38, ал. 3 ЗДвП).',side:'Излизаш от крайпътна територия и пропускаш движещите се по пътя (чл. 37, ал. 3 ЗДвП).'};
+ const messages={signs:'Път без предимство: пропускаш движещите се по пътя с предимство (чл. 50, ал. 1 ЗДвП).',extra:'Допълнителна зелена стрелка: пропускаш преминаващите през кръстовището (чл. 32 ППЗДвП).',tram:'При едновременно разрешено преминаване нерелсовото ППС пропуска релсовото (чл. 8, ал. 2 и чл. 48 ЗДвП).',right:'Пропускаш идващия отдясно на равнозначни пътища или между пътища с еднакъв статут (чл. 48 и чл. 50, ал. 2 ЗДвП).',left:'При ляв завой пропускаш насрещно движещия се участник с конфликтна траектория (чл. 37, ал. 1 ЗДвП).',uturn:'При обратен завой пропускаш насрещно движещите се (чл. 38, ал. 2 ЗДвП).',lane:'Пресичаш траектория от съседна лента: пропускаш участника, чийто път пресичаш (чл. 25, чл. 35, ал. 2 и чл. 38, ал. 3 ЗДвП).',side:'Излизаш от крайпътна територия и пропускаш движещите се по пътя (чл. 37, ал. 3 ЗДвП).',ped:'Пропускаш пешеходеца, който пресича по пешеходната пътека (чл. 119, ал. 1 ЗДвП).',pedTurn:'При завой пропускаш пешеходците, които пресичат пътя, в който влизаш (чл. 119, ал. 4 ЗДвП).',bike:'При десен завой пресичаш велосипедната алея: пропускаш велосипедиста, който продължава направо по нея (чл. 25, ал. 1 и чл. 35 ЗДвП).'};
  function analyze(sc){
    const cars=participants(sc),n=cars.length,mv=cars.map(c=>c.to!=null?E.turnOf(sc,c):null),perm=cars.map(c=>c.to!=null?E.permission(sc,c):'go');
    const overridden=[];const part=perm.map(p=>p!=='stop'),cons=[],reason=new Map(),unresolved=[],conf=Array.from({length:n},()=>Array(n).fill(false));
@@ -30,6 +30,12 @@
      const isTram=c=>c.kind==='tram',bent=E.mainBent(sc);
      for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){
        if(!part[a]||!part[b])continue;const A=cars[a],B=cars[b];
+       // Пешеходец на пешеходна пътека през клон k: пречи само на ППС, които влизат от k или излизат в k.
+       const wA=A.kind==='pedestrian'&&A.cross!=null,wB=B.kind==='pedestrian'&&B.cross!=null;
+       if(wA||wB){if(wA&&wB)continue;const pi=wA?a:b,vi=wA?b:a,Pw=cars[pi],V=cars[vi];
+         if(V.to==null){unresolved.push([a,b]);continue;}
+         if(V.arm===Pw.cross||V.to===Pw.cross){conf[a][b]=conf[b][a]=true;duty(vi,pi,V.arm!==Pw.cross&&sc.control==='lights'?messages.pedTurn:messages.ped,0);}
+         continue;}
        if(A.to==null||B.to==null){unresolved.push([a,b]);continue;}
        // Two actors in the same start lane require queue positions, absent here.
        const la=A.lat??A.lane+.5,lb=B.lat??B.lane+.5;
@@ -47,6 +53,8 @@
        if(ra!==rb){duty(ra<rb?a:b,ra<rb?b:a,ra<0||rb<0?messages.side:messages.signs,1);continue;}
        if(sc.control==='lights'&&pa!==pb){if(pa==='extra'||pb==='extra'){duty(pa==='extra'?a:b,pa==='extra'?b:a,messages.extra,1);continue;}}
        if(isTram(A)!==isTram(B)){duty(isTram(A)?b:a,isTram(A)?a:b,messages.tram,2);continue;}
+       // Велосипедист по велоалеята вдясно от лентите: завиващият надясно от същия клон го пропуска.
+       if(A.arm===B.arm&&(A.kind==='bicycle')!==(B.kind==='bicycle')){const bi=A.kind==='bicycle'?a:b;duty(bi===a?b:a,bi,messages.bike,0);continue;}
        if(A.arm===B.arm){const order={R:0,S:1,L:2,U:3},left=la<lb?a:b,right=la<lb?b:a;
          const yieldIndex=order[mv[right]]>order[mv[left]]?right:left;duty(yieldIndex,yieldIndex===a?b:a,messages.lane,5);continue;}
        const d=E.angDiff(sc.arms[A.arm].a,sc.arms[B.arm].a),opposite=Math.abs(d)>=150;

@@ -272,8 +272,8 @@ details.why summary{font-weight:700;cursor:pointer}
       cars: [car(1, N, 2, W), car(2, N, 1, S), car(3, N, 0, E), car(4, E, 2, N), car(5, E, 1, W), car(6, E, 0, S),
              car(12, W, 0, N), car(11, W, 1, E), car(10, W, 2, S), car(9, S, 0, W), car(8, S, 1, N), car(7, S, 2, E)],
       key: '2,8,1,7 … 3,9' },
-    { id: 17, sec: 10, special: true, config: 'Кръстообразно', reg: 'Със знаци', key: 'Авт. 1 навлиза в двупосочен път',
-      note: 'Задача за еднопосочен/двупосочен път: при ляв завой в двупосочен път се навлиза по най-краткия път в най-близката лента по посоката (чл. 36, ал. 2 ЗДвП).' },
+    { id: 17, sec: 10, special: true, config: 'Кръстообразно', reg: 'Със знаци', key: '2 … 1 … 3',
+      note: 'Авт. 1 завива наляво към двупосочен път: пропуска насрещния 2 (чл. 37, ал. 1 ЗДвП) и навлиза по най-краткия път в най-близката лента по посоката си (чл. 36, ал. 2). Авт. 3 е на път без предимство и пропуска и двамата (чл. 50, ал. 1).' },
     { id: 18, sec: 10, config: 'Кръстообразно (с трамвай)', reg: 'Със светофар', control: 'lights',
       arms: cross({ 0: { light: { main: 'red' } }, 1: { light: { main: 'red' } }, 2: { light: { main: 'red' } }, 3: { light: { main: 'red', extraR: true } } }),
       cars: [car(1, N, 0, E), car(4, S, 0, N), car(3, S, 1, E), tram(2, S, 2.8, N, -2.8, { tramGo: false })],
@@ -290,12 +290,14 @@ details.why summary{font-weight:700;cursor:pointer}
   root.WORKSHEETS = W_;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="corrections.js?v=20261214f"></script>
+<script src="corrections.js?v=20261215b"></script>
 
 <script>/* SVG рисуване на кръстовище */
 (function (root) {
   const E = root.Engine;
-  const VB = 400, C = 200, LW = 20;
+  const VB = 400, C = 200, LW = 20, ZW = 17;
+  // Разстояние от центъра до средата на колата преди кръстовището (по-далеч, ако има пешеходна пътека).
+  const startD = (sc, c, R0) => R0 + (c.kind === 'tram' ? 38 : 24) + (!sc.round && sc.zebra && sc.zebra.includes(c.arm) ? ZW + 4 : 0);
   const rad = a => a * Math.PI / 180;
   const GC = ['#16a34a', '#2563eb', '#ea580c', '#9333ea', '#db2777', '#0d9488', '#dc2626', '#65a30d'];
 
@@ -379,7 +381,7 @@ details.why summary{font-weight:700;cursor:pointer}
   function signPos(sc, i, G, R0) {
     if (!G) ({ arms: G, R0 } = geom(sc));
     const a = sc.arms[i], g = G[i];
-    let dist = a.light ? lightDist(sc, i, G, R0) + 32 : R0 + 14;
+    let dist = a.light ? lightDist(sc, i, G, R0) + 32 : R0 + 14 + zoff(sc, i);
     return P(a.a, clearDist(sc, i, G, dist, g.inW + 1.05), g.inW + 1.05);
   }
   // Точка извън платното на всички други пътища (при остър ъгъл знакът иначе стъпва на съседния път или върху кола).
@@ -396,7 +398,8 @@ details.why summary{font-weight:700;cursor:pointer}
     for (let k = 0; k < 24 && onOtherRoad(sc, i, G, P(sc.arms[i].a, dist, lat), 0.8); k++) dist += 6;
     return dist;
   }
-  function lightDist(sc, i, G, R0) { return clearDist(sc, i, G, R0 + 14, G[i].inW + 0.95); }
+  function zoff(sc, i) { return (sc.zebra || []).includes(i) ? ZW + 4 : 0; }
+  function lightDist(sc, i, G, R0) { return clearDist(sc, i, G, R0 + 14 + zoff(sc, i), G[i].inW + 0.95); }
   // Квадранти около центъра: 1 горе вдясно, 2 горе вляво, 3 долу вляво, 4 долу вдясно.
   // Номерът идва от истинското място на знака, затова важи за всяка форма на кръстовището.
   function quadrants(sc) {
@@ -445,15 +448,32 @@ details.why summary{font-weight:700;cursor:pointer}
       core.sort((p, q) => Math.atan2(C - p[1], p[0] - C) - Math.atan2(C - q[1], q[0] - C));
       s += `<polygon points="${core.map(pt).join(' ')}" fill="${road}" stroke="${road}" stroke-width="2" stroke-linejoin="round"/>`;
     }
-    // маркировка
+    // маркировка (Наредба № 2 за маркировката): близо до кръстовището осовата линия и линиите между
+    // лентите са непрекъснати, по-далеч – прекъснати. Напречна линия: непрекъсната стоп линия при Б2 и
+    // светофар, прекъсната линия за пропускане при Б1; на пътя с предимство и при равнозначни – няма.
+    const ln = (p1, p2, w, dash, op) => `<line x1="${p1[0].toFixed(1)}" y1="${p1[1].toFixed(1)}" x2="${p2[0].toFixed(1)}" y2="${p2[1].toFixed(1)}" stroke="#fff" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}${op ? ` opacity="${op}"` : ''}/>`;
+    const NEAR = 46;
     sc.arms.forEach((a, i) => {
       const g = G[i];
       if (a.side) return;
-      const oneway = a.oneway;
-      s += `<line x1="${pt(P(a.a, R0 + 2, 0)).split(',')[0]}" y1="${pt(P(a.a, R0 + 2, 0)).split(',')[1]}" x2="${P(a.a, 300, 0)[0]}" y2="${P(a.a, 300, 0)[1]}" stroke="#fff" stroke-width="2" ${oneway ? 'stroke-dasharray="0"' : ''} opacity="${oneway ? 0 : 0.95}"/>`;
-      for (let k = 1; k < Math.round(g.inW); k++) { const q1 = P(a.a, R0 + 2, k), q2 = P(a.a, 300, k); s += `<line x1="${q1[0]}" y1="${q1[1]}" x2="${q2[0]}" y2="${q2[1]}" stroke="#fff" stroke-width="1.3" stroke-dasharray="7 7" opacity=".8"/>`; }
-      const s1 = P(a.a, R0 + 1, 0), s2 = P(a.a, R0 + 1, g.inW);
-      s += `<line x1="${s1[0]}" y1="${s1[1]}" x2="${s2[0]}" y2="${s2[1]}" stroke="#fff" stroke-width="2.5"/>`;
+      const zebra = !sc.round && sc.zebra && sc.zebra.includes(i), d0 = zebra ? R0 + ZW + 3 : R0 + 2;
+      const bikeIn = a.bike != null ? a.bike : null, bikeOut = a.bikeOut != null ? a.bikeOut : null;
+      const laneIn = bikeIn != null ? bikeIn : g.inW, laneOut = bikeOut != null ? bikeOut : g.outW;
+      // велоалеи: цветна ивица с непрекъсната линия към лентите и знак „велосипед“
+      const strip = (l1, l2) => { const q = [P(a.a, d0, l1), P(a.a, 300, l1), P(a.a, 300, l2), P(a.a, d0, l2)]; s += `<polygon points="${q.map(pt).join(' ')}" fill="#1f8a5b" opacity=".75"/>`; const m = P(a.a, d0 + 60, (l1 + l2) / 2); s += `<text x="${m[0].toFixed(1)}" y="${(m[1] + 4).toFixed(1)}" font-size="11" text-anchor="middle">🚲</text>`; s += ln(P(a.a, d0, l1), P(a.a, 300, l1), 1.6); };
+      if (bikeIn != null) strip(bikeIn, g.inW);
+      if (bikeOut != null) strip(-bikeOut, -g.outW);
+      if (!a.oneway) { s += ln(P(a.a, d0, 0), P(a.a, d0 + NEAR, 0), 2.2) + ln(P(a.a, d0 + NEAR, 0), P(a.a, 300, 0), 2, '12 8', .95); }
+      for (let k = 1; k < Math.round(laneIn); k++) s += ln(P(a.a, d0, k), P(a.a, d0 + NEAR, k), 1.4, '', .9) + ln(P(a.a, d0 + NEAR, k), P(a.a, 300, k), 1.3, '7 7', .8);
+      for (let k = 1; k < Math.round(laneOut); k++) s += ln(P(a.a, d0, -k), P(a.a, 300, -k), 1.3, '7 7', .8);
+      // пешеходна пътека („зебра“) през целия път
+      if (zebra) for (let t = -g.outW + 0.16; t < g.inW - 0.1; t += 0.34) s += ln(P(a.a, R0 + 4, t), P(a.a, R0 + ZW, t), 4.2, '', .92);
+      // напречна линия – скрита, докато знакът на този клон е за отгатване
+      const hiddenArm = (sc.hidden || []).includes(i) && !st.reveal;
+      const kind = sc.round ? 'yield' : hiddenArm ? null : (sc.control === 'lights' && a.light && a.light.main !== 'flash') || a.sign === 'B2' ? 'stop' : a.sign === 'B1' ? 'yield' : null;
+      const s1 = P(a.a, d0 - 1, 0), s2 = P(a.a, d0 - 1, g.inW);
+      if (kind === 'stop') s += ln(s1, s2, 3.2);
+      if (kind === 'yield') s += ln(s1, s2, 2.6, '5 4');
       if (a.label) { const lp = P(a.a, R0 + 70, 0); s += `<text x="${lp[0]}" y="${lp[1]}" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">${a.label}</text>`; }
     });
     // трамвайни релси
@@ -502,7 +522,7 @@ details.why summary{font-weight:700;cursor:pointer}
         signs += postedSign(sc, a, a.sign, sp[0], sp[1], a.plate || null);
         if (hid && st.reveal) signs += `<circle cx="${sp[0]}" cy="${sp[1]}" r="17" fill="none" stroke="${st.revealOk && st.revealOk[i] ? '#16a34a' : '#dc2626'}" stroke-width="3"/>`;
       }
-      if (quad && quad[i] && hid) { const bp = P(a.a, R0 + 14 + (a.light ? 32 : 0), G[i].inW + 2.05);
+      if (quad && quad[i] && hid) { const bp = P(a.a, R0 + 14 + zoff(sc, i) + (a.light ? 32 : 0), G[i].inW + 2.05);
         signs += `<g transform="translate(${bp[0].toFixed(1)},${bp[1].toFixed(1)})" class="pt-quad-badge"><circle r="8.5" fill="#1d5fbf" stroke="#fff" stroke-width="1.5"/><text y="3.6" font-size="${quad[i].length > 1 ? 8 : 10.5}" font-weight="800" fill="#fff" text-anchor="middle">${quad[i]}</text></g>`; }
     });
     // ППС
@@ -510,8 +530,9 @@ details.why summary{font-weight:700;cursor:pointer}
       const A = sc.arms[c.arm].a;
       const li = c.lat != null ? c.lat : c.lane + 0.5;
       const tram = c.kind === 'tram';
-      const len = tram ? 60 : 34, wid = tram ? 15 : 17;
-      const d = R0 + (tram ? 38 : 24);
+      const bike = c.kind === 'bicycle';
+      const len = tram ? 60 : bike ? 24 : 34, wid = tram ? 15 : bike ? 11 : 17;
+      const d = startD(sc, c, R0);
       const p = P(A, d, li);
       const rot = Math.atan2(Math.sin(rad(A)), -Math.cos(rad(A))) * 180 / Math.PI;
       const g = st.groupOf && st.groupOf[c.n];
@@ -521,10 +542,11 @@ details.why summary{font-weight:700;cursor:pointer}
       const ar = { S: 'M15,0 L31,0', R: 'M15,0 Q27,0 27,11', L: 'M15,0 Q31,0 31,-13', U: 'M15,0 Q28,0 28,-8 Q28,-17 17,-17' }[mv];
       const dim = st.dim && st.dim[k];
       s += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${rot.toFixed(1)})" class="car${st.sel === c.n ? ' sel' : ''}" data-n="${c.n}" opacity="${dim ? 0.55 : 1}">`;
-      s += `<rect x="${-len / 2}" y="${-wid / 2}" width="${len}" height="${wid}" rx="${tram ? 3 : 5}" fill="${fill}" stroke="#111" stroke-width="1.6"/>`;
+      s += `<rect x="${-len / 2}" y="${-wid / 2}" width="${len}" height="${wid}" rx="${tram ? 3 : bike ? 5.5 : 5}" fill="${fill}" stroke="#111" stroke-width="1.6"/>`;
+      if (bike) s += `<g transform="rotate(${(-rot).toFixed(1)}) translate(0,-14)"><text font-size="11" text-anchor="middle">🚲</text></g>`;
       if (tram) s += `<line x1="${-len / 2 + 4}" y1="0" x2="${len / 2 - 4}" y2="0" stroke="#111" stroke-width=".6" stroke-dasharray="3 3"/>`;
       s += `<path d="${ar}" transform="translate(${len / 2 - 15} 0)" fill="none" stroke="#111" stroke-width="2" marker-end="url(#ahk)"/>`;
-      s += `<g transform="rotate(${(-rot).toFixed(1)})"><text y="4.5" font-size="${c.n.length > 2 ? 10 : 13.5}" font-weight="800" fill="${txt}" text-anchor="middle">${st.you === c.n ? 'Ти' : c.n}</text></g>`;
+      s += `<g transform="rotate(${(-rot).toFixed(1)})"><text y="4.5" font-size="${c.n.length > 2 || bike ? 10 : 13.5}" font-weight="800" fill="${txt}" text-anchor="middle">${st.you === c.n ? 'Ти' : c.n}</text></g>`;
       if (dim) s += `<g transform="rotate(${(-rot).toFixed(1)})"><text y="-11" font-size="8.5" fill="#fff" text-anchor="middle" font-weight="700">чака</text></g>`;
       s += `<rect x="${-len / 2 - 6}" y="${-wid / 2 - 6}" width="${len + 12}" height="${wid + 12}" fill="transparent" class="hit" data-n="${c.n}"/>`;
       s += '</g>';
@@ -537,19 +559,19 @@ details.why summary{font-weight:700;cursor:pointer}
     return s;
   }
 
-  root.Render = { render, GC, signSVG, lightSVG, plateSVG, geom, P, postedSign, signPos, quadrants, signRot, squareFix, onOtherRoad, lightDist };
+  root.Render = { render, startD, ZW, GC, signSVG, lightSVG, plateSVG, geom, P, postedSign, signPos, quadrants, signRot, squareFix, onOtherRoad, lightDist };
 })(window);
 </script>
-<script src="geometry.js?v=20261214f"></script>
-<script src="rules.js?v=20261214f"></script>
-<script src="gen.js?v=20261214f"></script>
+<script src="geometry.js?v=20261215b"></script>
+<script src="rules.js?v=20261215b"></script>
+<script src="gen.js?v=20261215b"></script>
 <script>
 document.addEventListener('click',ev=>{const b=ev.target.closest('.tabbar [data-tab]');if(!b)return;document.querySelectorAll('.tabbar [data-tab]').forEach(x=>x.setAttribute('aria-current',x===b?'page':'false'));document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!=='v-'+b.dataset.tab);});
 </script>
 
 
 <style>.tabbar{grid-template-columns:repeat(5,minmax(0,1fr))!important}.tabbar button{font-size:10px;overflow-wrap:anywhere;padding-inline:3px}.tabbar .ti{font-size:18px}
-#v-priority{display:flex;flex-direction:column;gap:14px}#v-priority[hidden]{display:none}#v-priority h2{font-size:17px;margin:0}#v-priority p{margin:0;line-height:1.55}.pt-top{display:flex;gap:10px;align-items:center;justify-content:space-between}.pt-top button{flex:none}.pt-overline{font:600 11px var(--mono);letter-spacing:.1em;color:var(--muted);margin-bottom:5px}.pt-steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}.pt-step{padding:9px 3px;border:0;border-bottom:3px solid var(--line);font:600 11px var(--body);background:transparent;color:var(--muted)}.pt-step[aria-current=step]{border-color:var(--sign-yellow);color:var(--ink)}.pt-step.complete{border-color:var(--go)}.pt-stage{display:flex;flex-direction:column;gap:12px}.pt-stage .q{display:flex;flex-direction:column;gap:10px}.pt-label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:5px}.pt-select{font:16px var(--body);width:100%;max-width:100%;padding:11px 9px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pt-photo{width:100%;display:block;max-height:520px;object-fit:contain;background:#fff}.pt-view{display:flex;justify-content:space-between;align-items:center;gap:8px}.pt-view .small{max-width:70%}.pt-signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.pt-card{padding:10px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}.pt-card h4{margin:0;font-size:13px}.pt-card svg{height:34px;width:40px}.pt-banner{padding:10px 12px;border-left:3px solid var(--sign-yellow);background:var(--surface);font-size:13px;line-height:1.5}.pt-feedback:empty{display:none}.pt-feedback{padding:12px;border-radius:10px;font-size:14px;line-height:1.5}.pt-feedback.bad{background:var(--bad-bg)}.pt-feedback.ok{background:var(--ok-bg)}.pt-feedback ul{margin:6px 0 0;padding-left:19px}.pt-critical{display:flex;flex-direction:column;gap:8px}.pt-critical label{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.4;padding:9px;border:1px solid var(--line);border-radius:9px;min-height:44px}.pt-critical input{width:20px;height:20px;flex:none}.pt-map{position:relative}.pt-pin{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:38px;border:2px solid #fff;border-radius:50%;background:#3d4650;color:#fff;font:bold 15px var(--mono);box-shadow:0 1px 5px #0006}.pt-pin.selected{background:#d97706}.pt-pin.correct{background:#15803d}.pt-key{padding:10px;font:600 18px var(--mono);overflow-wrap:anywhere}.pt-pass{background:var(--ok-bg);padding:14px;border-radius:10px}.pt-progress{font-size:12px;color:var(--muted)}.pt-pair{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-pair .opt{min-height:44px}.pt-play{margin-top:7px}.pt-indicator{animation:pt-indicator .9s steps(1) infinite}.pt-crit-ring{animation:pt-crit 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pt-crit{from{transform:scale(.7);opacity:1}to{transform:scale(1.8);opacity:0}}.pt-conflict-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}.pt-conflict-legend i{display:inline-block;width:18px;height:0;border-top:4px solid #16a34a;vertical-align:middle;margin-right:4px}.pt-conflict-legend i.y{border-top:4px dashed #dc2626}.pt-conflict-legend b{color:#dc2626}.pt-beacon{animation:pt-indicator .5s steps(1) infinite}.pt-moving{animation:pt-travel 2.2s ease-in-out both;offset-rotate:auto;transform-box:fill-box;transform-origin:center}.pt-arrived{opacity:.17}.pt-run{pointer-events:none}.pt-dlg{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--surface);color:var(--ink);width:min(92vw,480px);max-height:88vh;overflow:auto;box-sizing:border-box}.pt-dlg::backdrop{background:#0007}.dlg-x{position:sticky;top:-8px;float:right;z-index:6;width:44px;height:44px;margin:-8px -8px 6px 10px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 18px/1 var(--body);cursor:pointer;display:grid;place-items:center;box-shadow:0 1px 4px #0003}.dlg-x:hover{background:color-mix(in srgb,var(--ink) 9%,var(--surface));color:var(--ink)}.pt-dlg .actions{margin-top:16px}.pt-dlg h3{margin-bottom:14px}.pt-dlg label{margin-bottom:12px}.pt-stop{background:var(--sign-red);color:white}.pt-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.pt-legend span{display:inline-flex;gap:5px;align-items:center}.pt-dot{width:8px;height:8px;background:#ffb000;border-radius:50%}.pt-source{font-size:12px;color:var(--muted)}.pt-source a{color:inherit}.pt-note{font-size:13px;color:var(--muted)}.pt-tools{display:flex;gap:8px;flex-wrap:wrap}.pt-tools .chip{min-height:44px}.pt-stage button{touch-action:manipulation}.pt-stage .actions{flex-wrap:wrap}.pt-stage .actions .btn{min-width:120px}.pt-signal-row{display:flex;gap:12px;align-items:center}.pt-overhead{background:#15181c;color:#fff;padding:6px 12px;border-radius:4px;display:inline-flex;gap:18px;font:700 25px var(--mono)}.pt-overhead .closed{color:#ff453a}.pt-overhead .open{color:#28e85a}
+#v-priority{display:flex;flex-direction:column;gap:14px}#v-priority[hidden]{display:none}#v-priority h2{font-size:17px;margin:0}#v-priority p{margin:0;line-height:1.55}.pt-top{display:flex;gap:10px;align-items:center;justify-content:space-between}.pt-top button{flex:none}.pt-overline{font:600 11px var(--mono);letter-spacing:.1em;color:var(--muted);margin-bottom:5px}.pt-steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}.pt-step{padding:9px 3px;border:0;border-bottom:3px solid var(--line);font:600 11px var(--body);background:transparent;color:var(--muted)}.pt-step[aria-current=step]{border-color:var(--sign-yellow);color:var(--ink)}.pt-step.complete{border-color:var(--go)}.pt-stage{display:flex;flex-direction:column;gap:12px}.pt-stage .q{display:flex;flex-direction:column;gap:10px}.pt-label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:5px}.pt-select{font:16px var(--body);width:100%;max-width:100%;padding:11px 9px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pt-photo{width:100%;display:block;max-height:520px;object-fit:contain;background:#fff}.pt-view{display:flex;justify-content:space-between;align-items:center;gap:8px}.pt-view .small{max-width:70%}.pt-signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.pt-card{padding:10px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}.pt-card h4{margin:0;font-size:13px}.pt-card svg{height:34px;width:40px}.pt-banner{padding:10px 12px;border-left:3px solid var(--sign-yellow);background:var(--surface);font-size:13px;line-height:1.5}.pt-feedback:empty{display:none}.pt-feedback{padding:12px;border-radius:10px;font-size:14px;line-height:1.5}.pt-feedback.bad{background:var(--bad-bg)}.pt-feedback.ok{background:var(--ok-bg)}.pt-feedback ul{margin:6px 0 0;padding-left:19px}.pt-critical{display:flex;flex-direction:column;gap:8px}.pt-critical label{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.4;padding:9px;border:1px solid var(--line);border-radius:9px;min-height:44px}.pt-critical input{width:20px;height:20px;flex:none}.pt-map{position:relative}.pt-pin{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:38px;border:2px solid #fff;border-radius:50%;background:#3d4650;color:#fff;font:bold 15px var(--mono);box-shadow:0 1px 5px #0006}.pt-pin.selected{background:#d97706}.pt-pin.correct{background:#15803d}.pt-key{padding:10px;font:600 18px var(--mono);overflow-wrap:anywhere}.pt-pass{background:var(--ok-bg);padding:14px;border-radius:10px}.pt-progress{font-size:12px;color:var(--muted)}.pt-pair{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-pair .opt{min-height:44px}.pt-play{margin-top:7px}.pt-indicator{animation:pt-indicator .9s steps(1) infinite}.pt-crit-ring{animation:pt-crit 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pt-crit{from{transform:scale(.7);opacity:1}to{transform:scale(1.8);opacity:0}}.pt-conflict-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}.pt-conflict-legend i{display:inline-block;width:18px;height:0;border-top:4px solid #16a34a;vertical-align:middle;margin-right:4px}.pt-conflict-legend i.y{border-top:4px dashed #dc2626}.pt-conflict-legend b{color:#dc2626}.pt-beacon{animation:pt-indicator .5s steps(1) infinite}.pt-moving{animation:pt-travel 2.2s ease-in-out both;offset-rotate:auto;transform-box:fill-box;transform-origin:center}.pt-arrived{opacity:.17}.pt-run{pointer-events:none}.pt-dlg{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--surface);color:var(--ink);width:min(92vw,480px);max-height:88vh;overflow:auto;box-sizing:border-box}.pt-dlg::backdrop{background:#0007}.pt-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer;margin:2px 0}.pt-check input{width:22px;height:22px;accent-color:var(--go)}.dlg-x{position:sticky;top:-8px;float:right;z-index:6;width:44px;height:44px;margin:-8px -8px 6px 10px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 18px/1 var(--body);cursor:pointer;display:grid;place-items:center;box-shadow:0 1px 4px #0003}.dlg-x:hover{background:color-mix(in srgb,var(--ink) 9%,var(--surface));color:var(--ink)}.pt-dlg .actions{margin-top:16px}.pt-dlg h3{margin-bottom:14px}.pt-dlg label{margin-bottom:12px}.pt-stop{background:var(--sign-red);color:white}.pt-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.pt-legend span{display:inline-flex;gap:5px;align-items:center}.pt-dot{width:8px;height:8px;background:#ffb000;border-radius:50%}.pt-source{font-size:12px;color:var(--muted)}.pt-source a{color:inherit}.pt-note{font-size:13px;color:var(--muted)}.pt-tools{display:flex;gap:8px;flex-wrap:wrap}.pt-tools .chip{min-height:44px}.pt-stage button{touch-action:manipulation}.pt-stage .actions{flex-wrap:wrap}.pt-stage .actions .btn{min-width:120px}.pt-signal-row{display:flex;gap:12px;align-items:center}.pt-overhead{background:#15181c;color:#fff;padding:6px 12px;border-radius:4px;display:inline-flex;gap:18px;font:700 25px var(--mono)}.pt-overhead .closed{color:#ff453a}.pt-overhead .open{color:#28e85a}
 @keyframes pt-indicator{50%{opacity:.2}}@keyframes pt-travel{from{offset-distance:0%}to{offset-distance:100%}}@media(prefers-reduced-motion:reduce){.pt-indicator,.pt-beacon,.pt-moving{animation:none}}@media(max-width:380px){.pt-grid{grid-template-columns:1fr}.pt-top{align-items:flex-start}.pt-top h2{font-size:15px}.pt-top .chip{font-size:12px;padding:8px}.pt-step{font-size:10px}.pt-select{font-size:16px}}main{padding-bottom:100px!important}
 /* A single phone screen: map, controls and status occupy one fixed-height board. */
 body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(100dvh - var(--pt-header,44px) - var(--pt-nav,64px) - env(safe-area-inset-top,0px));padding:6px 6px 0!important;max-width:740px;overflow:hidden}body.pt-focused #v-priority{height:100%;min-height:0;gap:4px}body.pt-focused .top{padding-block:7px}body.pt-focused .top h1{font-size:13px}
@@ -579,7 +601,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    const route=R.route(sc,c);if(route)return route;
    const {R0}=R.geom(sc),li=c.lat!=null?c.lat:c.lane+.5,lo=c.outLat!=null?c.outLat:-.5;
    const k=c.to===c.arm?R0*1.1:R0*(E.turnOf(sc,c)==='R'?.4:.75),A=sc.arms[c.arm].a,B=sc.arms[c.to].a;
-   return [R.P(A,R0+(c.kind==='tram'?38:24),li),R.P(A,R0-k,li),R.P(B,R0-k,lo),R.P(B,R0+(c.kind==='tram'?55:40),lo)];
+   return [R.P(A,R.startD(sc,c,R0),li),R.P(A,R0-k,li),R.P(B,R0-k,lo),R.P(B,R0+(c.kind==='tram'?55:40)+(sc.zebra&&sc.zebra.includes(c.to)?R.ZW:0),lo)];
  }
  function point(ps,t){if(ps.length!==4){const x=Math.max(0,Math.min(.999999,t))*(ps.length-1),k=Math.floor(x),u=x-k,a=ps[Math.max(0,k-1)],b=ps[k],c=ps[Math.min(ps.length-1,k+1)],d=ps[Math.min(ps.length-1,k+2)];return [0,1].map(i=>.5*((2*b[i])+(-a[i]+c[i])*u+(2*a[i]-5*b[i]+4*c[i]-d[i])*u*u+(-a[i]+3*b[i]-3*c[i]+d[i])*u*u*u));}const u=1-t;return [0,1].map(i=>u*u*u*ps[0][i]+3*u*u*t*ps[1][i]+3*u*t*t*ps[2][i]+t*t*t*ps[3][i]);}
  /* Булевард с централно и локално платно (всички в посока север). Преминаването между
@@ -640,7 +662,8 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  const bank=WORKSHEETS.map(w=>({...clone(w),title:'Кръстовище '+w.id})).concat(extras());
  let saved={};try{saved=JSON.parse(localStorage.getItem('priority-guided-v1-release')||'{}')||{}}catch{}
  let missingSaved='1';try{missingSaved=localStorage.getItem('pr-missing')||'1'}catch{}
- const T={missing:missingSaved,index:Math.max(0,bank.findIndex(s=>String(s.id)===String(saved.id))),step:0,sc:null,groups:[[]],cur:0,answers:{},marks:new Set(),feedback:null,passed:false,photo:false,animation:-1,runTimer:null,completed:saved.completed||{},history:Array.isArray(saved.history)?saved.history:[],mode:'course',elapsed:0,start:Date.now(),attempts:0,checked:false,errors:0,checks:[]};
+ let extrasSaved={};try{extrasSaved=JSON.parse(localStorage.getItem('pr-extras')||'{}')||{}}catch{}
+ const T={ped:!!extrasSaved.ped,bike:!!extrasSaved.bike,missing:missingSaved,index:Math.max(0,bank.findIndex(s=>String(s.id)===String(saved.id))),step:0,sc:null,groups:[[]],cur:0,answers:{},marks:new Set(),feedback:null,passed:false,photo:false,animation:-1,runTimer:null,completed:saved.completed||{},history:Array.isArray(saved.history)?saved.history:[],mode:'course',elapsed:0,start:Date.now(),attempts:0,checked:false,errors:0,checks:[]};
  const section=document.createElement('section');section.id='v-priority';section.hidden=true;$('main').prepend(section);
  const nav=document.createElement('button');nav.dataset.tab='priority';nav.innerHTML='<span class="ti">↗</span>Кръстовища';$('.tabbar').replaceChildren(nav);
  const dialog=document.createElement('dialog');dialog.id='pt-dialog';dialog.className='pt-dlg';document.body.append(dialog);
@@ -656,7 +679,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  document.addEventListener('visibilitychange',()=>{clockAt=performance.now();});
  function recordCheck(ok){T.checks.push({step:T.step,ok});if(!ok)T.errors++;}
  function finish(){tickClock();if(T.finished)return;T.passed=true;T.finished=true;T.history.push({id:T.sc.id,title:T.sc.title,date:new Date().toISOString(),decideMs:Math.round(T.elapsed),errors:T.errors,attempts:T.attempts,firstTry:T.errors===0,checks:clone(T.checks)});T.history=T.history.slice(-1000);if(!T.sc.random)T.completed[T.sc.id]=true;save();}
- function randomScenario(){const diff=T.diff||'mid';for(let k=0;k<20;k++){const sc=root.Gen.genOrder(diff,diff==='hard'?['equal','signs','lights','flash']:['equal','signs','lights']);if(sc&&root.PriorityRules.analyze(sc).assessable){sc.id='random';sc.random=true;sc.title='Случайна ситуация';sc.sec=Math.max(10,5*sc.cars.length);return sc;}}return null;}
+ function randomScenario(){const diff=T.diff||'mid';for(let k=0;k<20;k++){const sc=root.Gen.genOrder(diff,diff==='hard'?['equal','signs','lights','flash']:['equal','signs','lights'],{ped:T.ped,bike:T.bike});if(sc&&root.PriorityRules.analyze(sc).assessable){sc.id='random';sc.random=true;sc.title='Случайна ситуация';sc.sec=Math.max(10,5*sc.cars.length);return sc;}}return null;}
  function startRandom(){const sc=randomScenario();if(!sc)return feedback(false,['Не успях да създам ситуация – опитай пак.']);reset(T.index,sc);}
  function reset(index,ready){clearTimeout(T.runTimer);T.index=index;T.sc=clone(ready||bank[index]);T.step=0;T.groups=[[]];T.cur=0;T.answers={};T.marks=new Set();T.feedback=null;T.passed=false;T.checked=false;T.photo=false;T.departed=new Set();T.fails={};T.signState={};T.motionToken=(T.motionToken||0)+1;T.selArm=0;T.quick=false;T.animation=-1;T.start=Date.now();T.attempts=0;T.elapsed=0;T.finished=false;T.errors=0;T.checks=[];clockAt=performance.now();
    {const signed=T.sc.arms.map((a,i)=>a.sign?i:-1).filter(i=>i>=0);const want=T.missing==='most'?signed.length-1:Math.min(+T.missing||1,signed.length-1);T.hidden=signed.length<2?[]:signed.map(i=>[Math.random(),i]).sort((x,y)=>x[0]-y[0]).slice(0,Math.max(1,want)).map(x=>x[1]).sort((a,b)=>a-b);}T.selArm=T.hidden[0]??0;T.hidden.forEach(i=>T.answers['plate-'+i]='no');
@@ -688,12 +711,12 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function select(field,label,values,selected){return `<label class="pt-label">${label}<select class="pt-select" data-pt-field="${field}">${option('','Избери…',selected)}${values.map(v=>option(v[0],v[1],selected)).join('')}</select></label>`;}
  const button=(act,label,cls='primary',disabled=false)=>`<button class="btn ${cls}" data-pt-act="${act}" ${disabled?'disabled':''}>${label}</button>`;
  function openConfig(){
-   if(T.mode==='random'){dialog.innerHTML=`<h3>Кръстовище</h3><div class="pt-grid"><button class="opt" data-pt-mode="course">20 задачи от листовете</button><button class="opt" data-pt-mode="extra">Още ситуации</button><button class="opt on" data-pt-mode="random">Случайна ситуация</button></div><p class="pt-note" style="margin:12px 0">Нова схема всеки път: Т-, кръсто-, У- и Х-образни; знаци, светофари (и мигащо жълто), трамваи, обратни завои.</p><label class="pt-label">Липсващи знаци<select class="pt-select" id="pt-missing">${[['1','1 липсващ (най-лесно)'],['2','2 липсващи'],['most','Всички без един']].map(([v,l])=>option(v,l,T.missing)).join('')}</select></label><label class="pt-label">Трудност<select class="pt-select" id="pt-diff">${[['easy','Лесно'],['mid','Средно'],['hard','Трудно']].map(([v,l])=>option(v,l,T.diff||'mid')).join('')}</select></label><div class="actions">${button('cancel-dialog','Назад','ghost')}${button('random','Започни')}</div>`;if(!dialog.open)dialog.showModal();return;}
+   if(T.mode==='random'){dialog.innerHTML=`<h3>Кръстовище</h3><div class="pt-grid"><button class="opt" data-pt-mode="course">20 задачи от листовете</button><button class="opt" data-pt-mode="extra">Още ситуации</button><button class="opt on" data-pt-mode="random">Случайна ситуация</button></div><p class="pt-note" style="margin:12px 0">Нова схема всеки път: Т-, кръсто-, У- и Х-образни; знаци, светофари (и мигащо жълто), трамваи, обратни завои.</p><label class="pt-label">Липсващи знаци<select class="pt-select" id="pt-missing">${[['1','1 липсващ (най-лесно)'],['2','2 липсващи'],['most','Всички без един']].map(([v,l])=>option(v,l,T.missing)).join('')}</select></label><label class="pt-label">Трудност<select class="pt-select" id="pt-diff">${[['easy','Лесно'],['mid','Средно'],['hard','Трудно']].map(([v,l])=>option(v,l,T.diff||'mid')).join('')}</select></label><label class="pt-check"><input type="checkbox" id="pt-ped" ${T.ped?'checked':''}> <span>🚶 Пешеходни пътеки и пешеходци</span></label><label class="pt-check"><input type="checkbox" id="pt-bike" ${T.bike?'checked':''}> <span>🚲 Велоалея и велосипедист</span></label><div class="actions">${button('cancel-dialog','Назад','ghost')}${button('random','Започни')}</div>`;if(!dialog.open)dialog.showModal();return;}
    const list=T.mode==='course'?bank.filter(s=>!s.custom):bank.filter(s=>s.custom);
    dialog.innerHTML=`<h3>Кръстовище</h3><div class="pt-grid"><button class="opt ${T.mode==='course'?'on':''}" data-pt-mode="course">20 задачи от листовете</button><button class="opt ${T.mode==='extra'?'on':''}" data-pt-mode="extra">Още ситуации</button><button class="opt ${T.mode==='random'?'on':''}" data-pt-mode="random">Случайна ситуация</button></div><p class="pt-note" style="margin:12px 0">Избери упражнение. При смяна започваш от първата стъпка.</p><label class="pt-label">Липсващи знаци<select class="pt-select" id="pt-missing">${[['1','1 липсващ (най-лесно)'],['2','2 липсващи'],['most','Всички без един']].map(([v,l])=>option(v,l,T.missing)).join('')}</select></label><label class="pt-label">Схема<select class="pt-select" id="pt-choose">${list.map(s=>option(s.id,s.title+(T.completed[s.id]?' ✓':''),T.sc.id)).join('')}</select></label><div class="actions">${button('cancel-dialog','Назад','ghost')}${button('choose','Започни')}</div>`;
    if(!dialog.open)dialog.showModal();
  }
- function carKinds(sc){return sc.cars.map(c=>`${c.n}: ${c.desc?c.desc:c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка със сирена и проблясващ сигнал':sc.referenceOnly?'автомобил':turns[E.turnOf(sc,c)]}`).concat((sc.walkers||[]).map(w=>w.n+': '+(w.kind==='bicycle'?'велосипедист':'пешеходец'))).join(' · ');}
+ function carKinds(sc){return sc.cars.map(c=>`${c.n}: ${c.desc?c.desc:c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка със сирена и проблясващ сигнал':sc.referenceOnly?'автомобил':c.kind==='bicycle'?'велосипедист по велоалеята, направо':turns[E.turnOf(sc,c)]}`).concat((sc.walkers||[]).map(w=>w.n+': '+(w.kind==='bicycle'?'велосипедист':'пешеходец'+(w.cross!=null?' на пешеходната пътека':'')))).join(' · ');}
  function renderScene(){
    const sc=T.sc;
    const view=clone(sc),groupOf={};T.groups.forEach((g,i)=>g.forEach(n=>groupOf[n]=i+1));
@@ -751,9 +774,9 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    const sc=T.sc;if(!T.hidden.length)return `<div class="q"><p>Няма знаци за възстановяване в тази схема.</p></div><div class="actions">${button('signals-done','Към колите')}</div>`;
    const i=T.selArm,a=sc.arms[i];return `<button class="pt-signal-hint" data-pt-act="signal-info">Липсва ${T.hidden.length===1?'един знак':T.hidden.length+' знака'} – досети се по поставените · Б2 изисква спиране ⓘ</button><div class="pt-arm-choices">${T.hidden.map(k=>`<button class="chip ${k===i?'on':''}" data-pt-arm="${k}">${direction(k)} ${T.signState[k]==='ok'?'✓':T.signState[k]==='bad'?'✗':T.answers['sign-'+k]?'✎':'?'}</button>`).join('')}</div><div class="pt-grid">${select('sign-'+i,'Знак: '+direction(i),[['none','Без знак'],['B1','Б1 / Пропусни'],['B2','Б2 / STOP'],['B3','Б3 / Предимство']],T.answers['sign-'+i])}${select('plate-'+i,'Направление',[['no','Без Т13'],['yes','С Т13']],T.answers['plate-'+i])}</div><div class="actions">${button('direct','Пропусни →','ghost')}${button('check-signals','Провери знаците')}</div>`;
  }
- function participantButton(c){const k=T.groups.findIndex(g=>g.includes(c.n)),kind=c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка':c.kind==='pedestrian'?'пешеходец':c.kind==='bicycle'?'велосипедист':'';return `<button class="num ${k>=0?'in':''}" data-pt-car="${c.n}" aria-pressed="${k>=0}" style="${k>=0?'--gc:'+R.GC[k%R.GC.length]:''}" ${T.passed||T.departed?.has(c.n)?'disabled':''}>${c.n}${kind?'<small>'+kind+'</small>':''}</button>`;}
+ function participantButton(c){const k=T.groups.findIndex(g=>g.includes(c.n)),kind=c.kind==='tram'?'трамвай':c.kind==='bicycle'?'велосипедист':c.kind==='emergency'?'линейка':c.kind==='pedestrian'?'пешеходец':c.kind==='bicycle'?'велосипедист':'';return `<button class="num ${k>=0?'in':''}" data-pt-car="${c.n}" aria-pressed="${k>=0}" style="${k>=0?'--gc:'+R.GC[k%R.GC.length]:''}" ${T.passed||T.departed?.has(c.n)?'disabled':''}>${c.n}${kind?'<small>'+kind+'</small>':''}</button>`;}
  function stage2(){
-   const sc=T.sc;if(!root.CourseReview.analysis(sc).assessable)return `<div class="pt-ungraded"><b>Без автоматична оценка</b><p>Задачата съдържа циклично изчакване или недостатъчно условие. Няма да отбелязваме предположен ред като верен.</p></div><div class="actions">${button('ungraded-info','Защо?','ghost')}${button('next-exercise','Следваща задача')}</div>`;if(sc.id===17&&!T.quick)return `<div class="q"><h3>В какъв път навлиза автомобил 1?</h3><div class="opts">${['Еднопосочен','Двупосочен'].map(v=>`<button class="opt ${T.answers.road===v?'on':''}" data-pt-road="${v}">${v}</button>`).join('')}</div></div>${T.passed?`<div class="pt-pass">Вярно — навлиза в двупосочен път.</div><div class="actions">${button('play','▶ Пусни','ghost')}${button('retry','Пак','ghost')}${button('next-exercise','Следващо')}</div>`:button('check-road','Провери')}`;
+   const sc=T.sc;if(!root.CourseReview.analysis(sc).assessable)return `<div class="pt-ungraded"><b>Без автоматична оценка</b><p>Задачата съдържа циклично изчакване или недостатъчно условие. Няма да отбелязваме предположен ред като верен.</p></div><div class="actions">${button('ungraded-info','Защо?','ghost')}${button('next-exercise','Следваща задача')}</div>`;
    const all=sc.cars.concat(sc.walkers||[]);let h=`<div class="pt-banner">${sc.custom?esc(sc.prompt):sc.control==='lights'?'Пускай само участниците с разрешаващ сигнал в показаната фаза. Останалите остави немаркирани.':'Избери една или повече коли за първата група. После създай следващата.'}</div><p class="pt-note">${esc(carKinds(sc))}</p><div class="groups">`;
    T.groups.forEach((g,k)=>h+=`<button class="grp ${T.cur===k?'cur':''}" data-pt-group="${k}" style="--gc:${R.GC[k%R.GC.length]}"><b>Група ${k+1}</b><span>${esc(g.join(', ')||'—')}</span></button>`);
    h+='</div><div class="pad">'+all.map(participantButton).join('')+'</div>'+((sc.condition||sc.custom&&sc.prompt)?'<p class="pt-condition">'+esc(sc.condition||sc.prompt)+'</p>':'')+'<div class="answer mono">'+esc(T.groups.filter(g=>g.length).map(g=>g.join(', ')).join(' … ')||'Избери участниците')+'</div>';
@@ -808,7 +831,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
          else{const w=sc.walkers?.find(w=>w.n===n);if(w){const end=w.end||[w.p[0],w.p[1]-45],p=w.p.map((v,i)=>v+(end[i]-v)*t);g.setAttribute('transform',`translate(${p[0]},${p[1]})`);}}
        });
        if(t<1){requestAnimationFrame(frame);return;}
-       if(single){(T.groups[group]||[]).forEach(n=>T.departed.add(n));T.animation=-1;const eligible=sc.expected?sc.expected.flat():sc.cars.filter((c,i)=>root.CourseReview.analysis(sc).part[i]).map(c=>c.n);if(eligible.every(n=>T.departed.has(n)))finish();else{T.groups.push([]);T.cur=T.groups.length-1;}draw();}
+       if(single){(T.groups[group]||[]).forEach(n=>T.departed.add(n));T.animation=-1;const eligible=sc.expected?sc.expected.flat():sc.cars.concat(sc.walkers||[]).filter((c,i)=>root.CourseReview.analysis(sc).part[i]).map(c=>c.n);if(eligible.every(n=>T.departed.has(n)))finish();else{T.groups.push([]);T.cur=T.groups.length-1;}draw();}
        else if(group<T.groups.length-1){(T.groups[group]||[]).forEach(n=>T.departed.add(n));T.animation=group+1;draw();run(group+1);}else{T.animation=-1;T.departed.clear();draw();}
      }requestAnimationFrame(frame);
    }run(start);
@@ -824,7 +847,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    if(b.dataset.ptArm!=null){T.selArm=+b.dataset.ptArm;draw();return;}
    if(b.dataset.arm!=null&&section.contains(b)&&T.step<=1){T.selArm=+b.dataset.arm;T.step=1;draw();return;}
    if(b.dataset.ptStep!=null){const next=+b.dataset.ptStep;if(next>T.step)T.quick=true;T.step=next;T.feedback=null;T.animation=-1;draw();return;}
-   if(b.dataset.ptRoad){T.answers.road=b.dataset.ptRoad;T.feedback=null;draw();return;}
+   
    if(T.step===2&&!T.passed&&(b.dataset.ptCar||b.dataset.n&&section.contains(b))){const n=b.dataset.ptCar||b.dataset.n;if(T.departed.has(n))return;const prev=T.groups.findIndex(g=>g.includes(n));T.groups=T.groups.map(g=>g.filter(x=>x!==n));if(prev!==T.cur)T.groups[T.cur].push(n);T.feedback=null;draw();return;}
    if(b.dataset.ptGroup!=null){T.cur=+b.dataset.ptGroup;draw();return;}
    const act=b.dataset.ptAct;if(!act)return;
@@ -838,7 +861,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    if(act==='help')return showHelp();
    if(act==='close-feedback'){T.feedback=null;draw();return;}
    if(act==='feedback-info')return showInfo(T.feedback.ok?'Вярно':'Защо има грешка', '<ul>'+T.feedback.lines.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>',stepTopic());
-   if(act==='picker')return openConfig();if(act==='cancel-dialog')return dialog.close();if(act==='random'||act==='choose'){const m=$('#pt-missing');if(m){T.missing=m.value;try{localStorage.setItem('pr-missing',T.missing)}catch{}}}if(act==='random'){T.diff=$('#pt-diff')?.value||T.diff||'mid';dialog.close();return startRandom();}if(act==='choose'){const i=bank.findIndex(s=>String(s.id)===$('#pt-choose').value);if(i>=0)reset(i);dialog.close();return;}
+   if(act==='picker')return openConfig();if(act==='cancel-dialog')return dialog.close();if(act==='random'||act==='choose'){const m=$('#pt-missing');if(m){T.missing=m.value;try{localStorage.setItem('pr-missing',T.missing)}catch{}}}if(act==='random'){T.diff=$('#pt-diff')?.value||T.diff||'mid';T.ped=!!$('#pt-ped')?.checked;T.bike=!!$('#pt-bike')?.checked;try{localStorage.setItem('pr-extras',JSON.stringify({ped:T.ped,bike:T.bike}))}catch{}dialog.close();return startRandom();}if(act==='choose'){const i=bank.findIndex(s=>String(s.id)===$('#pt-choose').value);if(i>=0)reset(i);dialog.close();return;}
    if(act==='photo'){T.photo=!T.photo;draw();return;}
    if(act==='check-config'){T.attempts++;const config=T.sc.config.split(' (')[0],cOk=T.answers.config===config,rOk=T.answers.control===T.sc.control;if(cOk&&rOk)return advance();T.fails.config=(T.fails.config||0)+1;const flash=T.sc.arms.some(a=>a.light?.main==='flash')?' Светофарът мига жълто – тогава важат знаците (чл. 58, ал. 3 от Наредбата за сигнализация).':'';
      if(T.fails.config<2)return feedback(false,[(!cOk&&!rOk?'Провери и вида, и регулирането.':!cOk?'Регулирането е вярно. Провери вида – колко пътя се срещат и под какъв ъгъл.':'Видът е верен. Провери регулирането – има ли светофар, знаци или нищо.')+' Опитай пак.'+flash]);
@@ -846,13 +869,15 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    if(act==='check-signals')return checkSignals();if(act==='signals-done')return advance(false);
    if(act==='add-group'){if(!T.groups[T.cur].length)return;const empty=T.groups.findIndex(g=>!g.length);if(empty>=0)T.cur=empty;else{T.groups.push([]);T.cur=T.groups.length-1;}T.feedback=null;draw();return;}
    if(act==='clear-groups'){T.groups=[[]];T.cur=0;T.departed.clear();T.feedback=null;draw();return;}
-   if(act==='check-road'){T.attempts++;if(T.answers.road!=='Двупосочен')return feedback(false,['Автомобил 1 навлиза в двупосочен път — това е отговорът в ключа от листа.']);recordCheck(true);T.groups=[['1']];T.feedback=null;finish();draw();return;}
    if(act==='check-groups'){
      T.attempts++;const sc=clone(T.sc);const result=checkGroups(sc,T.groups);
      if(!result.ok){T.checked=true;T.fails.order=(T.fails.order||0)+1;const lines=orderLines(result.errors);
        if(result.reference)lines.push(T.fails.order>=2?'Верен ред: '+result.reference.map(g=>g.join(', ')).join(' … '):'Опитай пак. След втория грешен опит ще видиш верния ред.');
        return feedback(false,lines,result.pairs);}
-     recordCheck(true);T.feedback=null;finish();if(result.efficient===false)T.feedback={ok:true,lines:['Безопасно решение с повече групи от минималното.'],efficient:false};draw();return;
+     // Безопасен ред, но с ненужно чакане: показваме веднага верния вариант с по-малко групи.
+     if(result.efficient===false&&result.reference){T.checked=true;T.fails.order=(T.fails.order||0)+1;
+       return feedback(false,['Редът е безопасен, но някои коли чакат без нужда: '+T.groups.filter(g=>g.length).length+' групи вместо '+result.reference.length+'.','Който може да тръгне, не чака – иначе пречи на останалите (чл. 5, ал. 1 ЗДвП). Колите, чиито пътища не се пресичат, тръгват заедно.','Правилно: '+result.reference.map(g=>g.join(', ')).join(' … ')]);}
+     recordCheck(true);T.feedback=null;finish();draw();return;
    }
    if(act==='play')return animate();
    if(act==='retry')return T.sc.random?reset(T.index,T.sc):reset(T.index);if(act==='next-exercise')return T.sc.random?startRandom():reset((T.index+1)%bank.length);
@@ -864,7 +889,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function openById(id){const i=bank.findIndex(x=>String(x.id)===String(id));if(i<0)return false;nav.click();reset(i);return true;}
  root.PriorityTrainer={bank,state:T,reset,draw,open:openById,boulevard:boulevardSVG,currentId:()=>T.sc.id,currentTitle:()=>T.sc.title,snapshot:()=>{const svg=section.querySelector('#pt-scene svg');if(!svg)return '';const cs=getComputedStyle(document.body);return svg.outerHTML.replace(/var\((--[\w-]+)\)/g,(m,v)=>cs.getPropertyValue(v).trim()||'#888');}};
 })(typeof window==='undefined'?globalThis:window);
-</script><link rel="stylesheet" href="review.css?v=20261214f"><script src="theory.js?v=20261214f"></script><script src="explanations.js?v=20261214f"></script><script src="quizzes.js?v=20261214f"></script><script src="config.js?v=20261214f"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261214f"></script><script>
+</script><link rel="stylesheet" href="review.css?v=20261215b"><script src="theory.js?v=20261215b"></script><script src="explanations.js?v=20261215b"></script><script src="quizzes.js?v=20261215b"></script><script src="config.js?v=20261215b"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261215b"></script><script>
 /* ✕ за затваряне на всеки изскачащ прозорец (добавя се отново, ако съдържанието се смени). */
 (()=>{const add=d=>{if(!d.open||d.querySelector(':scope > .dlg-x,[data-th-close]'))return;const x=document.createElement('button');x.type='button';x.className='dlg-x';x.setAttribute('aria-label','Затвори');x.title='Затвори';x.textContent='✕';d.prepend(x);};
  const all=()=>document.querySelectorAll('dialog[open]').forEach(add);

@@ -10,9 +10,9 @@
   10:{control:'signs',main:[1,3],arms:cross([1,3]),cars:[car(1,1,0),car(2,3,1,0,{kind:'tram',lat:3.2,outLat:-3.2}),car(3,3,0,1),car(4,3,1),car(5,2,0)],railIsland:true},
   11:{control:'signs',main:[0,1],arms:[{a:90,sign:'B3',plate:[0,1]},{a:225,sign:'B3',plate:[0,1]},{a:285,sign:'B1',plate:[0,1]}],cars:[car(1,0,2),car(2,2,0),car(3,1,0)]},
   14:{control:'signs',main:[],round:true,arms:[{a:180,sign:'B1'},{a:90,sign:'B1'},{a:270,sign:'B1'},{a:0,sign:'B1'}],cars:[car(1,0,2),car(2,1,2,0,{inRound:true})],rules:[['1','2']],roundCourse:true},
-  17:{control:'signs',main:[1,3],arms:cross([1,3]),cars:[car(1,1,0)],roadQuestion:true},
+  17:{control:'signs',main:[1,3],arms:cross([1,3]),cars:[car(1,1,0),car(2,3,1),car(3,0,2)],key:'2 … 1 … 3'},
  };
- for(const w of root.WORKSHEETS){if(fixes[w.id]){Object.assign(w,fixes[w.id]);delete w.special;delete w.referenceOnly;w.note='Чиста векторна схема по листа от курса. '+(w.note||'');}if(w.id===20)w.slip=true;}
+ for(const w of root.WORKSHEETS){if(fixes[w.id]){Object.assign(w,fixes[w.id]);delete w.special;delete w.referenceOnly;w.note=(w.id===17?'Допълнена схема: в листа от курса има само кола 1. ':'Чиста векторна схема по листа от курса. ')+(w.note||'');}if(w.id===20)w.slip=true;}
  const originalRender=R.render;
  R.route=function(sc,c){
    if(sc.roundCourse)return c.n==='1'?[[70,225],[140,225],[165,250],[200,260],[210,360]]:[[170,145],[145,170],[142,205],[160,240],[200,260],[210,360]];
