@@ -28,6 +28,9 @@
     .acc-dlg{width:min(520px,calc(100vw - 24px));max-height:88vh;overflow:auto}
     .acc-dlg h3{margin:0 0 10px}
     .acc-form{display:flex;flex-direction:column;gap:10px}
+    .acc-form>.btn,.acc-dlg .acc-form .btn{flex:none;min-height:46px}
+    .acc-opt input[type=checkbox],.acc-opt input[type=radio]{width:22px;height:22px;flex:none}
+    .acc-newnote>summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
     .acc-form label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600}
     .acc-form input,.acc-form textarea,.acc-form select{font:15px inherit;padding:9px 10px;border-radius:10px;border:1.5px solid var(--line,#ccd);background:var(--surface,#fff);color:var(--ink,#111)}
     .acc-row{display:flex;gap:8px;flex-wrap:wrap}
@@ -117,7 +120,7 @@
         <label class="acc-opt"><input type="checkbox" id="acc-nstats" ${p.notify_stats ? 'checked' : ''}> <span>Искам статистика за напредъка по имейл</span></label>
         <label class="acc-opt"><input type="checkbox" id="acc-nnews" ${p.notify_news ? 'checked' : ''}> <span>Искам информационни имейли за приложението</span></label>
         <button class="btn ghost" type="submit">Запази настройките за имейл</button></form>
-      <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
+      <div class="actions"><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
   function contactForm(p) {
@@ -143,7 +146,7 @@
         ${admin ? '<button class="btn ghost" data-acc="roles">👥 Роли на потребителите<small>Кой е курсист, учител или администратор</small></button>' : ''}
       </div>
       <p class="small muted">Бърз път: бутонът <b>✎ Поправи</b> горе до всяка задача и въпрос.</p>
-      <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
+      <div class="actions"><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
   function drawLogin() {
@@ -350,7 +353,7 @@
   function noteCard(n, admin) {
     const open = n.status === 'open';
     return `<div class="acc-card ${open || (n.author === A.user.id && !n.author_seen) ? 'open' : ''}">
-      <div><b>${TOPIC[n.topic] || TOPIC.other}</b> · <span class="small muted">${esc(n.author_name || '—')}, ${new Date(n.created_at).toLocaleString('bg-BG')}</span></div>
+      <div><b>${TOPIC[n.topic] || TOPIC.other}</b> · <span class="small muted">${esc(n.author_name || '—')}, ${new Date(n.created_at).toLocaleString('bg-BG',{dateStyle:'short',timeStyle:'short'})}</span></div>
       <div style="white-space:pre-wrap">${esc(n.body)}</div>
       ${n.answered_at ? `<div class="acc-answer"><b>${NOTE_STATUS[n.status]}</b> · ${esc(n.answered_by || 'Администратор')}, ${new Date(n.answered_at).toLocaleDateString('bg-BG')}${n.answer ? `<div style="white-space:pre-wrap">${esc(n.answer)}</div>` : ''}</div>` : ''}
       ${admin ? `<textarea data-acc-note-answer="${n.id}" rows="2" maxlength="2000" placeholder="${open ? 'Отговор към учителя (по желание)' : 'Нов отговор (по желание)'}"></textarea>
@@ -360,18 +363,19 @@
   }
   function drawNotes() {
     dlg.classList.add('wide');
-    const admin = A.profile.role === 'admin', open = openNotes(), closed = A.notes.filter(n => n.status !== 'open');
+    const admin = A.profile.role === 'admin', fresh = admin ? [] : A.notes.filter(n => A.freshIds?.has(n.id)), open = openNotes().filter(n => !fresh.includes(n)), closed = A.notes.filter(n => n.status !== 'open' && !fresh.includes(n));
     dlg.innerHTML = `<h3>📝 ${admin ? 'Забележки от учителя' : 'Забележки към администратора'}</h3>${msg()}
       ${A.notesError ? `<p class="acc-msg">Забележките не се заредиха: ${esc(A.notesError)}. Пусни отново supabase/schema.sql в Supabase → SQL Editor.</p>` : ''}
       <p class="small">${admin ? 'Тук учителят пише какво да се поправи или добави в приложението. Отговори и отбележи какво е направено.' : 'Напиши какво да се промени в приложението – нова функция, нещо, което не работи, или изглед (цветове, размери, текстове). Администраторът ще отговори тук.'}</p>
-      <form class="acc-form" data-acc-form="note">
+      ${fresh.length ? `<h4>🔔 Нов отговор от администратора <span class="acc-badge">${fresh.length}</span></h4>${fresh.map(n => noteCard(n, admin)).join('')}` : ''}
+      ${admin ? '<details class="acc-newnote"><summary>➕ Нова забележка</summary>' : ''}<form class="acc-form" data-acc-form="note">
         <label>За какво е<select id="acc-note-topic">${Object.entries(TOPIC).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         <label>Забележка<textarea id="acc-note-body" rows="4" maxlength="3000" required placeholder="Напр.: Бутонът „Следваща“ да е по-голям на телефона."></textarea></label>
         <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Изпрати забележката</button>
-      </form>
+      </form>${admin ? '</details>' : ''}
       <h4>Отворени ${open.length ? '<span class="acc-badge">' + open.length + '</span>' : ''}</h4>
       ${open.length ? open.map(n => noteCard(n, admin)).join('') : '<p class="small muted">Няма отворени забележки ✓</p>'}
-      ${closed.length ? `<details ${!admin && newNoteAnswers().length ? 'open' : ''}><summary class="small">Затворени (${closed.length})</summary>${closed.map(n => noteCard(n, admin)).join('')}</details>` : ''}
+      ${closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(n => noteCard(n, admin)).join('')}</details>` : ''}
       <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
     if (!admin && newNoteAnswers().length) sb.rpc('notes_seen').then(({ error }) => { if (!error) { A.notes.forEach(n => { if (n.author === A.user.id) n.author_seen = true; }); paintButton(); } });
   }
@@ -696,7 +700,7 @@
     if (a === 'goto') return gotoItem(b.dataset.kind, b.dataset.id);
     if (a === 'inbox') { A.view = 'inbox'; draw(); await loadReports(); if (A.view === 'inbox') draw(); return; }
     if (a === 'students') { A.view = 'students'; return draw(); }
-    if (a === 'notes') { A.view = 'notes'; draw(); await loadNotices(); if (A.view === 'notes') draw(); return; }
+    if (a === 'notes') { const mark = () => newNoteAnswers().forEach(n => n.answered_at && A.freshIds.add(n.id)); A.view = 'notes'; A.freshIds = new Set(); mark(); draw(); await loadNotices(); mark(); if (A.view === 'notes') draw(); return; }
     if (a === 'note-done' || a === 'note-declined' || a === 'note-open') return answerNote(+b.dataset.id, a.slice(5));
     if (a === 'contact') { A.view = 'contact'; return draw(); }
     if (a === 'refresh-students') { A.students = null; return draw(); }
