@@ -195,3 +195,49 @@ language sql security definer set search_path = public as $$
   update public.asks set student_seen = true where user_id = auth.uid() and not student_seen
 $$;
 revoke execute on function public.asks_seen() from anon;
+
+-- 8. Забележки от учителя към администратора (функционалност, изглед) -------
+-- Учителят (или администраторът) пише какво да се промени в приложението.
+-- Администраторът отговаря и отбелязва „направено“ / „няма да се прави“;
+-- авторът вижда отговора като известие.
+create table if not exists public.notes (
+  id bigint generated always as identity primary key,
+  topic text not null default 'feature' check (topic in ('feature','design','other')),
+  body text not null check (length(trim(body)) > 0 and length(body) <= 3000),
+  author uuid not null default auth.uid() references auth.users(id),
+  author_name text not null default '',
+  status text not null default 'open' check (status in ('open','done','declined')),
+  answer text not null default '',
+  answered_by text not null default '',
+  answered_at timestamptz,
+  author_seen boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists notes_status on public.notes (status, created_at desc);
+alter table public.notes enable row level security;
+drop policy if exists "notes: staff read" on public.notes;
+create policy "notes: staff read" on public.notes for select using (public.is_staff());
+drop policy if exists "notes: staff insert" on public.notes;
+create policy "notes: staff insert" on public.notes for insert
+  with check (public.is_staff() and author = auth.uid() and status = 'open' and answer = '');
+-- Няма директни промени: отговор и „видяно“ минават през функциите по-долу.
+revoke update, delete on public.notes from authenticated, anon;
+grant select, insert on public.notes to authenticated;
+
+create or replace function public.answer_note(note_id bigint, new_status text, txt text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'admin' then raise exception 'Само администраторът отговаря на забележките'; end if;
+  if new_status not in ('open','done','declined') then raise exception 'Непознат статус %', new_status; end if;
+  update public.notes set status = new_status, answer = trim(coalesce(txt, '')),
+    answered_by = coalesce((select display_name from public.profiles where id = auth.uid()), ''),
+    answered_at = now(), author_seen = (author = auth.uid())
+  where id = note_id;
+end $$;
+revoke execute on function public.answer_note(bigint, text, text) from anon;
+
+create or replace function public.notes_seen() returns void
+language sql security definer set search_path = public as $$
+  update public.notes set author_seen = true where author = auth.uid() and not author_seen
+$$;
+revoke execute on function public.notes_seen() from anon;
