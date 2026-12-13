@@ -121,6 +121,7 @@
     const label = A.profile ? `<span class="acc-name">${esc(A.profile.display_name || 'Профил')}${isStaff() ? (A.profile.display_name && A.profile.display_name !== ROLE[A.profile.role] ? '<small>' + ROLE[A.profile.role] + '</small>' : '') : '<small>Моят профил</small>'}</span>` : '<span class="acc-name">Вход</span>';
     btn.innerHTML = icon + label + (n ? ' <span class="acc-badge" aria-label="' + n + ' нови известия">🔔 ' + n + '</span>' : '');
     btn.title = n ? n + ' нови известия' : 'Профил';
+    window.PRNav?.refresh?.();
   }
   const isStaff = () => A.profile && (A.profile.role === 'teacher' || A.profile.role === 'admin');
   const msg = () => A.msg ? `<p class="acc-msg ${A.msgOk ? 'ok' : ''}" role="status">${esc(A.msg)}</p>` : '';
@@ -158,7 +159,7 @@
     dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>
       <p class="small muted">${isStaffLogin(A.user) ? 'Служебен профил: ' + esc(A.user.email.replace(STAFF_DOMAIN, '')) : esc(A.user.email)}</p>${msg()}
       <div class="acc-menu"><button class="btn ${newAnswers().length ? 'primary' : 'ghost'}" data-acc="myasks">💬 Моите въпроси към учителя${newAnswers().length ? ' <span class="acc-badge">' + newAnswers().length + ' нов отговор</span>' : ''}</button></div>
-      <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш. Имаш въпрос за задача? Натисни 💬 горе до нея.</p>
+      <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш. Имаш въпрос за задача? Натисни „ⓘ За задачата“ до нея → „Питай учителя“.</p>
       <form class="acc-form" data-acc-form="name"><label>Име, което виждат учителите<input id="acc-name" value="${esc(p.display_name || '')}" maxlength="60" required></label><button class="btn ghost" type="submit">Запази името</button></form>
       <form class="acc-form" data-acc-form="contact" style="margin-top:10px"><label>Имейл за известия (по желание)<input id="acc-contact" type="email" value="${esc(p.contact_email || '')}" placeholder="${isStaffLogin(A.user) ? 'имейл@пример.bg' : esc(A.user.email)}"></label>
         <label class="acc-opt"><input type="checkbox" id="acc-nstats" ${p.notify_stats ? 'checked' : ''}> <span>Искам статистика за напредъка по имейл</span></label>
@@ -659,7 +660,7 @@
     const mine = A.asks.filter(a => a.user_id === A.user.id);
     dlg.innerHTML = `<h3>💬 Моите въпроси към учителя</h3>${msg()}
       ${A.asksError ? `<p class="acc-msg">Не се заредиха: ${esc(A.asksError)}</p>` : ''}
-      ${mine.length ? mine.map(a => askCard(a, false)).join('') : '<p class="small muted">Още нямаш въпроси. Натисни 💬 горе до задачата или въпроса, за да питаш учителя.</p>'}
+      ${mine.length ? mine.map(a => askCard(a, false)).join('') : '<p class="small muted">Още нямаш въпроси. Натисни „ⓘ За задачата“ (или „За въпроса“) → „Питай учителя“.</p>'}
       <div class="actions"><button class="btn ghost" data-acc="back">← Назад</button></div>`;
     if (newAnswers().length) sb.rpc('asks_seen').then(() => { A.asks.forEach(a => { if (a.user_id === A.user.id) a.student_seen = true; }); paintButton(); });
   }
@@ -912,6 +913,22 @@
   window.PRAccount = { back: () => { const ok = goBack(); if (!ok && dlg.open) dlg.close(); return ok; },
     // „Назад“ след „Виж задачата“: връща към списъка, от който е отворена задачата.
     returnBack: () => { if (ret.hidden || !A.returnTo) return false; ret.querySelector('[data-ret="go"]')?.click(); return true; } };
+
+  // За менюто (nav.js): кой е влязъл, колко чака, и отваряне на изглед от профила.
+  window.PRAccount.info = () => {
+    const role = A.profile?.role || (A.user ? 'student' : null), staff = isStaff();
+    const ans = A.user && staff ? newNoteAnswers() : [];
+    return { configured: !!configured, user: !!A.user, role, name: A.profile?.display_name || '', staffLogin: !!(A.user && isStaffLogin(A.user)),
+      notices: A.user ? noticeCount() : 0, parts: A.user ? noticeParts() : [], asks: staff ? openAsks().length : 0,
+      qNew: ans.filter(n => n.topic === 'other').length, pNew: ans.filter(n => n.topic !== 'other').length,
+      myAnswers: A.user && !staff ? newAnswers().length : 0, myOpen: A.user ? A.reports.filter(r => r.status === 'open' && r.author === A.user.id).length : 0 };
+  };
+  window.PRAccount.go = (act, mode) => {
+    ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw();
+    if (!dlg.open) dlg.showModal();
+    if (act === 'main' || act === 'login') return;
+    const b = document.createElement('button'); b.dataset.acc = act; if (mode) b.dataset.mode = mode; b.hidden = true; dlg.append(b); b.click(); b.remove();
+  };
 
   /* ---------- събития ---------- */
   btn.addEventListener('click', () => { ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw(); dlg.showModal(); });

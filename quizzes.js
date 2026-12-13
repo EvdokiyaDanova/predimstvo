@@ -96,7 +96,9 @@
      if(e.review>=0){e.review=-1;draw(s);return true;}
      if(e.intro){s.exam=null;draw(s);return true;}
      return false;},
-   current(){const s=Object.values(states).find(x=>!x.section.hidden);return s&&s.bank?{key:s.key,q:s.bank[s.index]}:null;}
+   current(){const s=Object.values(states).find(x=>!x.section.hidden);return s&&s.bank?{key:s.key,q:s.bank[s.index]}:null;},
+   info(){const s=Object.values(states).find(x=>!x.section.hidden);if(!s)return null;const q=s.bank&&!s.exam?s.bank[s.index]:null;return {key:s.key,title:s.title,q,exam:!!s.exam,topic:window.PRTheory?PRTheory.topicFor(q,s.key):'',done:Object.keys(saved[s.key]||{}).length,total:s.bank?s.bank.length:0};},
+   stats(){const s=Object.values(states).find(x=>!x.section.hidden);if(!s)return;const b=document.createElement('button');b.dataset.quiz='stats';b.hidden=true;s.section.append(b);b.click();b.remove();}
  };
  // Обяснение след грешка: текст от explanations.js, иначе верните отговори; плюс бележка от корекция.
  function explain(q,sel,sec){
@@ -110,7 +112,7 @@
  }
  function draw(s){
    if(!s.bank)return;if(s.exam)return drawExam(s);const q=s.bank[s.index],h=saved[s.key]||{},done=Object.keys(h).length;
-   let html='<div class="quiz-toolbar quiz-main-bar"><b>'+s.title+'</b>'+(q?'<button class="chip staff-only" data-report="question:'+q.id+'" aria-label="Отбележи грешка във въпроса" title="Поправи верния отговор или подай сигнал">✎ Поправи</button><button class="chip student-only" data-ask="question:'+q.id+'" aria-label="Задай въпрос на учителя" title="Задай въпрос на учителя">💬 Питай учителя</button>':'')+'<button class="chip" data-quiz="stats" aria-label="Статистика за '+s.title+'">📊'+done+'</button>'+(window.PRTheory?'<button class="chip" data-theory="'+PRTheory.topicFor(q,s.key)+'" aria-label="Теория">📖 Теория</button>':'')+'<button class="chip quiz-exam-btn" data-quiz="exam" title="20 въпроса на време, като на истинския изпит">⏱ Пробен изпит</button><button class="chip" data-quiz="wrong" title="Упражнявай само въпросите, на които си сгрешил" aria-pressed="'+s.wrongOnly+'">'+(s.wrongOnly?'Всички':'✗ Грешните')+'</button></div>';
+   let html='<div class="quiz-toolbar quiz-main-bar"><b>'+s.title+'</b>'+'<button class="chip pt-task-btn" data-nav-task title="Теория, въпрос към учителя и напредък за този въпрос" aria-label="За този въпрос: теория, въпрос, напредък">ⓘ <span>За въпроса</span></button>'+'<button class="chip quiz-exam-btn" data-quiz="exam" title="20 въпроса на време, като на истинския изпит">⏱ Пробен изпит</button><button class="chip" data-quiz="wrong" title="Упражнявай само въпросите, на които си сгрешил" aria-pressed="'+s.wrongOnly+'">'+(s.wrongOnly?'Всички':'✗ Грешните')+'</button></div>';
    if(!q){s.section.innerHTML=html+'<div class="quiz-empty">'+(s.fixedAll?'Всички грешни са поправени ✓<br><small>Натисни „Всички“ горе, за да продължиш.</small>':'Няма въпроси за повторение ✓')+'</div>';return;}
    html+='<div class="quiz-meta"><button class="chip" data-quiz="prev" aria-label="Предишен въпрос">‹</button><select data-quiz-index aria-label="Номер на въпрос">'+s.bank.map((x,i)=>'<option value="'+i+'" '+(i===s.index?'selected':'')+'>'+(i+1)+'/'+s.bank.length+' · № '+x.id+'</option>').join('')+'</select><span class="quiz-count'+(q?.correct.length>1?' many':'')+'">'+(q?.correct.length>1?'Верни: '+q.correct.length+' – отбележи всички':'Един верен отговор')+'</span>'+(q?.correction?'<span class="quiz-fixed" title="Отговорът е поправен от учителя">✎ поправен</span>':'')+'<button class="chip" data-quiz="skip" aria-label="Пропусни въпроса">›</button></div><div class="quiz-body"><h2>'+esc(q.q)+'</h2>';
    if(q.video)html+='<video controls playsinline preload="metadata" class="quiz-media" src="'+esc(q.video)+'">Видеото не се поддържа.</video>';
