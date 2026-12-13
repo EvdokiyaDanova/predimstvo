@@ -290,7 +290,7 @@ details.why summary{font-weight:700;cursor:pointer}
   root.WORKSHEETS = W_;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="corrections.js?v=20261208i"></script>
+<script src="corrections.js?v=20261213b"></script>
 
 <script>/* SVG рисуване на кръстовище */
 (function (root) {
@@ -370,6 +370,36 @@ details.why summary{font-weight:700;cursor:pointer}
       <circle cx="0" cy="4" r="2.4" fill="${go ? on : off}"/></g>`;
   }
 
+  // Знакът стои вдясно от идващите коли и е обърнат към тях: върхът сочи към
+  // кръстовището, стълбът – към водача. rot е завъртането в SVG (по часовника).
+  const signRot = a => E.norm(270 - a);
+  function signPos(sc, i, G, R0) {
+    if (!G) ({ arms: G, R0 } = geom(sc));
+    const a = sc.arms[i], g = G[i];
+    let dist = R0 + 14; if (a.light) dist += 32;
+    return P(a.a, dist, g.inW + 1.05);
+  }
+  // Квадранти около центъра: 1 горе вдясно, 2 горе вляво, 3 долу вляво, 4 долу вдясно.
+  // Номерът идва от истинското място на знака, затова важи за всяка форма на кръстовището.
+  function quadrants(sc) {
+    const { arms: G, R0 } = geom(sc), out = {}, used = {};
+    const list = sc.arms.map((a, i) => ({ i, p: signPos(sc, i, G, R0) })).filter(x => !sc.arms[x.i].side && (sc.arms[x.i].sign || (sc.hidden || []).includes(x.i)));
+    list.forEach(x => { const ang = E.norm(Math.atan2(C - x.p[1], x.p[0] - C) * 180 / Math.PI); x.q = Math.floor(ang / 90) % 4 + 1; x.ang = ang; });
+    list.sort((u, v) => u.ang - v.ang).forEach(x => { used[x.q] = (used[x.q] || 0) + 1; });
+    const seen = {};
+    list.forEach(x => { seen[x.q] = (seen[x.q] || 0) + 1; out[x.i] = String(x.q) + (used[x.q] > 1 ? 'абвг'[seen[x.q] - 1] : ''); });
+    return out;
+  }
+  function postedSign(sc, a, type, x, y, plate, glyphOnly) {
+    const rot = signRot(a.a), post = plate ? 40 : 19;
+    let g = `<g class="pt-sign" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})">`;
+    g += `<line x1="0" y1="6" x2="0" y2="${post}" stroke="#4b5563" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="${post}" r="2.3" fill="#1f2937"/>`;
+    g += glyphOnly ? `<g transform="rotate(${(-rot).toFixed(1)})">${type}</g>` : signSVG(type, 0, 0);
+    // Табелата Т13 е под знака на същия стълб; рисунката в нея съвпада с истинските пътища.
+    if (plate) g += `<g transform="translate(0,25) rotate(${(-rot).toFixed(1)})">${plateSVG(sc, plate, 0, 0)}</g>`;
+    return g + '</g>';
+  }
+
   // st: {groupOf: {n: g}, sel: n, showPaths, answerOf, hidden: {arm: value}, highlight: n, you: n}
   function render(sc, st) {
     st = st || {};
@@ -428,29 +458,31 @@ details.why summary{font-weight:700;cursor:pointer}
         s += `<path d="M${pt(p0)} C${pt(p1)} ${pt(p2)} ${pt(p3)}" fill="none" stroke="${col}" stroke-width="3" opacity=".85" marker-end="url(#ah)"/>`;
       });
     }
-    // светофари и знаци
+    // светофари (знаците се рисуват след колите, за да не ги крият)
+    sc.arms.forEach((a, i) => {
+      if (a.side || !a.light) return;
+      const lp = P(a.a, R0 + 14, G[i].inW + 0.95); s += lightSVG(a.light, lp[0], lp[1]);
+    });
+    let signs = '';
+    const quad = st.quadrants ? quadrants(sc) : null;
     sc.arms.forEach((a, i) => {
       if (a.side) return;
-      const g = G[i];
-      let dist = R0 + 14;
-      const side = g.inW + 0.95;
-      if (a.light) { const lp = P(a.a, dist, side); s += lightSVG(a.light, lp[0], lp[1]); dist += 32; }
       const hid = sc.hidden && sc.hidden.includes(i);
-      if (a.sign || hid) {
-        const sp = P(a.a, dist, side);
-        const ans = st.hiddenAns && st.hiddenAns[i];
-        if (hid && !st.reveal) {
-          if (ans && ans.sign && ans.sign !== 'none') { s += signSVG(ans.sign, sp[0], sp[1]); if (ans.plate) { s += plateSVG(sc, sc.main, sp[0], sp[1] + 22); } }
-          else if (ans && ans.sign === 'none') s += `<g transform="translate(${sp[0]},${sp[1]})"><circle r="10" fill="#fff8" stroke="#64748b" stroke-width="2"/><line x1="-6" y1="-6" x2="6" y2="6" stroke="#64748b" stroke-width="2"/></g>`;
-          else s += signSVG('q', sp[0], sp[1]);
-          s += `<circle cx="${sp[0]}" cy="${sp[1] + 6}" r="22" fill="transparent" data-arm="${i}" class="hit"/>`;
-          if (st.selArm === i) s += `<circle cx="${sp[0]}" cy="${sp[1] + 6}" r="20" fill="none" stroke="#2563eb" stroke-width="2.5"/>`;
-        } else {
-          s += signSVG(a.sign, sp[0], sp[1]);
-          if (a.plate) s += plateSVG(sc, a.plate, sp[0], sp[1] + 22);
-          if (hid && st.reveal) s += `<circle cx="${sp[0]}" cy="${sp[1] + 6}" r="20" fill="none" stroke="${st.revealOk && st.revealOk[i] ? '#16a34a' : '#dc2626'}" stroke-width="3"/>`;
-        }
+      if (!a.sign && !hid) return;
+      const sp = signPos(sc, i, G, R0);
+      const ans = st.hiddenAns && st.hiddenAns[i];
+      if (hid && !st.reveal) {
+        if (ans && ans.sign && ans.sign !== 'none') signs += postedSign(sc, a, ans.sign, sp[0], sp[1], ans.plate ? sc.main : null);
+        else if (ans && ans.sign === 'none') signs += postedSign(sc, a, '<circle r="10" fill="#fff8" stroke="#64748b" stroke-width="2"/><line x1="-6" y1="-6" x2="6" y2="6" stroke="#64748b" stroke-width="2"/>', sp[0], sp[1], null, true);
+        else signs += postedSign(sc, a, signSVG('q', 0, 0), sp[0], sp[1], null, true);
+        if (st.selArm === i) signs += `<circle cx="${sp[0]}" cy="${sp[1]}" r="17" fill="none" stroke="#2563eb" stroke-width="2.5"/>`;
+        signs += `<circle cx="${sp[0]}" cy="${sp[1]}" r="22" fill="transparent" data-arm="${i}" class="hit"/>`;
+      } else {
+        signs += postedSign(sc, a, a.sign, sp[0], sp[1], a.plate || null);
+        if (hid && st.reveal) signs += `<circle cx="${sp[0]}" cy="${sp[1]}" r="17" fill="none" stroke="${st.revealOk && st.revealOk[i] ? '#16a34a' : '#dc2626'}" stroke-width="3"/>`;
       }
+      if (quad && quad[i] && hid) { const bp = P(a.a, R0 + 14 + (a.light ? 32 : 0), G[i].inW + 2.05);
+        signs += `<g transform="translate(${bp[0].toFixed(1)},${bp[1].toFixed(1)})" class="pt-quad-badge"><circle r="8.5" fill="#1d5fbf" stroke="#fff" stroke-width="1.5"/><text y="3.6" font-size="${quad[i].length > 1 ? 8 : 10.5}" font-weight="800" fill="#fff" text-anchor="middle">${quad[i]}</text></g>`; }
     });
     // ППС
     sc.cars.forEach((c, k) => {
@@ -477,23 +509,26 @@ details.why summary{font-weight:700;cursor:pointer}
       s += '</g>';
       if (tram && sc.control === 'lights') { const tp = P(A, d + 40, li); s += tramLightSVG(c.tramGo, tp[0], tp[1]); }
     });
+    if (quad) [[1, 1], [2, -1], [3, -1], [4, 1]].forEach(([q, sx], k) => { const x = C + sx * (hv - 14), y = C + (k < 2 ? -1 : 1) * (hv - 16);
+      s += `<text x="${x}" y="${y + 6}" font-size="17" font-weight="800" fill="#fff" opacity=".55" text-anchor="middle" class="pt-quad">${q}</text>`; });
+    s += signs;
     s += '</svg>';
     return s;
   }
 
-  root.Render = { render, GC, signSVG, lightSVG, plateSVG, geom, P };
+  root.Render = { render, GC, signSVG, lightSVG, plateSVG, geom, P, postedSign, signPos, quadrants, signRot };
 })(window);
 </script>
-<script src="geometry.js?v=20261208i"></script>
-<script src="rules.js?v=20261208i"></script>
-<script src="gen.js?v=20261208i"></script>
+<script src="geometry.js?v=20261213b"></script>
+<script src="rules.js?v=20261213b"></script>
+<script src="gen.js?v=20261213b"></script>
 <script>
 document.addEventListener('click',ev=>{const b=ev.target.closest('.tabbar [data-tab]');if(!b)return;document.querySelectorAll('.tabbar [data-tab]').forEach(x=>x.setAttribute('aria-current',x===b?'page':'false'));document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!=='v-'+b.dataset.tab);});
 </script>
 
 
 <style>.tabbar{grid-template-columns:repeat(5,minmax(0,1fr))!important}.tabbar button{font-size:10px;overflow-wrap:anywhere;padding-inline:3px}.tabbar .ti{font-size:18px}
-#v-priority{display:flex;flex-direction:column;gap:14px}#v-priority[hidden]{display:none}#v-priority h2{font-size:17px;margin:0}#v-priority p{margin:0;line-height:1.55}.pt-top{display:flex;gap:10px;align-items:center;justify-content:space-between}.pt-top button{flex:none}.pt-overline{font:600 11px var(--mono);letter-spacing:.1em;color:var(--muted);margin-bottom:5px}.pt-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pt-step{padding:9px 3px;border:0;border-bottom:3px solid var(--line);font:600 11px var(--body);background:transparent;color:var(--muted)}.pt-step[aria-current=step]{border-color:var(--sign-yellow);color:var(--ink)}.pt-step.complete{border-color:var(--go)}.pt-stage{display:flex;flex-direction:column;gap:12px}.pt-stage .q{display:flex;flex-direction:column;gap:10px}.pt-label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:5px}.pt-select{font:16px var(--body);width:100%;max-width:100%;padding:11px 9px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pt-photo{width:100%;display:block;max-height:520px;object-fit:contain;background:#fff}.pt-view{display:flex;justify-content:space-between;align-items:center;gap:8px}.pt-view .small{max-width:70%}.pt-signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.pt-card{padding:10px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}.pt-card h4{margin:0;font-size:13px}.pt-card svg{height:34px;width:40px}.pt-banner{padding:10px 12px;border-left:3px solid var(--sign-yellow);background:var(--surface);font-size:13px;line-height:1.5}.pt-feedback:empty{display:none}.pt-feedback{padding:12px;border-radius:10px;font-size:14px;line-height:1.5}.pt-feedback.bad{background:var(--bad-bg)}.pt-feedback.ok{background:var(--ok-bg)}.pt-feedback ul{margin:6px 0 0;padding-left:19px}.pt-critical{display:flex;flex-direction:column;gap:8px}.pt-critical label{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.4;padding:9px;border:1px solid var(--line);border-radius:9px;min-height:44px}.pt-critical input{width:20px;height:20px;flex:none}.pt-map{position:relative}.pt-pin{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:38px;border:2px solid #fff;border-radius:50%;background:#3d4650;color:#fff;font:bold 15px var(--mono);box-shadow:0 1px 5px #0006}.pt-pin.selected{background:#d97706}.pt-pin.correct{background:#15803d}.pt-key{padding:10px;font:600 18px var(--mono);overflow-wrap:anywhere}.pt-pass{background:var(--ok-bg);padding:14px;border-radius:10px}.pt-progress{font-size:12px;color:var(--muted)}.pt-pair{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-pair .opt{min-height:44px}.pt-play{margin-top:7px}.pt-indicator{animation:pt-indicator .9s steps(1) infinite}.pt-beacon{animation:pt-indicator .5s steps(1) infinite}.pt-moving{animation:pt-travel 2.2s ease-in-out both;offset-rotate:auto;transform-box:fill-box;transform-origin:center}.pt-arrived{opacity:.17}.pt-run{pointer-events:none}.pt-dlg{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--surface);color:var(--ink);width:min(92vw,480px);max-height:88vh;overflow:auto;box-sizing:border-box}.pt-dlg::backdrop{background:#0007}.pt-dlg .actions{margin-top:16px}.pt-dlg h3{margin-bottom:14px}.pt-dlg label{margin-bottom:12px}.pt-stop{background:var(--sign-red);color:white}.pt-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.pt-legend span{display:inline-flex;gap:5px;align-items:center}.pt-dot{width:8px;height:8px;background:#ffb000;border-radius:50%}.pt-source{font-size:12px;color:var(--muted)}.pt-source a{color:inherit}.pt-note{font-size:13px;color:var(--muted)}.pt-tools{display:flex;gap:8px;flex-wrap:wrap}.pt-tools .chip{min-height:44px}.pt-stage button{touch-action:manipulation}.pt-stage .actions{flex-wrap:wrap}.pt-stage .actions .btn{min-width:120px}.pt-signal-row{display:flex;gap:12px;align-items:center}.pt-overhead{background:#15181c;color:#fff;padding:6px 12px;border-radius:4px;display:inline-flex;gap:18px;font:700 25px var(--mono)}.pt-overhead .closed{color:#ff453a}.pt-overhead .open{color:#28e85a}
+#v-priority{display:flex;flex-direction:column;gap:14px}#v-priority[hidden]{display:none}#v-priority h2{font-size:17px;margin:0}#v-priority p{margin:0;line-height:1.55}.pt-top{display:flex;gap:10px;align-items:center;justify-content:space-between}.pt-top button{flex:none}.pt-overline{font:600 11px var(--mono);letter-spacing:.1em;color:var(--muted);margin-bottom:5px}.pt-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pt-step{padding:9px 3px;border:0;border-bottom:3px solid var(--line);font:600 11px var(--body);background:transparent;color:var(--muted)}.pt-step[aria-current=step]{border-color:var(--sign-yellow);color:var(--ink)}.pt-step.complete{border-color:var(--go)}.pt-stage{display:flex;flex-direction:column;gap:12px}.pt-stage .q{display:flex;flex-direction:column;gap:10px}.pt-label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:5px}.pt-select{font:16px var(--body);width:100%;max-width:100%;padding:11px 9px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pt-photo{width:100%;display:block;max-height:520px;object-fit:contain;background:#fff}.pt-view{display:flex;justify-content:space-between;align-items:center;gap:8px}.pt-view .small{max-width:70%}.pt-signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.pt-card{padding:10px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}.pt-card h4{margin:0;font-size:13px}.pt-card svg{height:34px;width:40px}.pt-banner{padding:10px 12px;border-left:3px solid var(--sign-yellow);background:var(--surface);font-size:13px;line-height:1.5}.pt-feedback:empty{display:none}.pt-feedback{padding:12px;border-radius:10px;font-size:14px;line-height:1.5}.pt-feedback.bad{background:var(--bad-bg)}.pt-feedback.ok{background:var(--ok-bg)}.pt-feedback ul{margin:6px 0 0;padding-left:19px}.pt-critical{display:flex;flex-direction:column;gap:8px}.pt-critical label{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.4;padding:9px;border:1px solid var(--line);border-radius:9px;min-height:44px}.pt-critical input{width:20px;height:20px;flex:none}.pt-map{position:relative}.pt-pin{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:38px;border:2px solid #fff;border-radius:50%;background:#3d4650;color:#fff;font:bold 15px var(--mono);box-shadow:0 1px 5px #0006}.pt-pin.selected{background:#d97706}.pt-pin.correct{background:#15803d}.pt-key{padding:10px;font:600 18px var(--mono);overflow-wrap:anywhere}.pt-pass{background:var(--ok-bg);padding:14px;border-radius:10px}.pt-progress{font-size:12px;color:var(--muted)}.pt-pair{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-pair .opt{min-height:44px}.pt-play{margin-top:7px}.pt-indicator{animation:pt-indicator .9s steps(1) infinite}.pt-crit-ring{animation:pt-crit 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pt-crit{from{transform:scale(.7);opacity:1}to{transform:scale(1.8);opacity:0}}.pt-conflict-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}.pt-conflict-legend i{display:inline-block;width:18px;height:0;border-top:4px solid #16a34a;vertical-align:middle;margin-right:4px}.pt-conflict-legend i.y{border-top:4px dashed #dc2626}.pt-conflict-legend b{color:#dc2626}.pt-beacon{animation:pt-indicator .5s steps(1) infinite}.pt-moving{animation:pt-travel 2.2s ease-in-out both;offset-rotate:auto;transform-box:fill-box;transform-origin:center}.pt-arrived{opacity:.17}.pt-run{pointer-events:none}.pt-dlg{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--surface);color:var(--ink);width:min(92vw,480px);max-height:88vh;overflow:auto;box-sizing:border-box}.pt-dlg::backdrop{background:#0007}.pt-dlg .actions{margin-top:16px}.pt-dlg h3{margin-bottom:14px}.pt-dlg label{margin-bottom:12px}.pt-stop{background:var(--sign-red);color:white}.pt-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.pt-legend span{display:inline-flex;gap:5px;align-items:center}.pt-dot{width:8px;height:8px;background:#ffb000;border-radius:50%}.pt-source{font-size:12px;color:var(--muted)}.pt-source a{color:inherit}.pt-note{font-size:13px;color:var(--muted)}.pt-tools{display:flex;gap:8px;flex-wrap:wrap}.pt-tools .chip{min-height:44px}.pt-stage button{touch-action:manipulation}.pt-stage .actions{flex-wrap:wrap}.pt-stage .actions .btn{min-width:120px}.pt-signal-row{display:flex;gap:12px;align-items:center}.pt-overhead{background:#15181c;color:#fff;padding:6px 12px;border-radius:4px;display:inline-flex;gap:18px;font:700 25px var(--mono)}.pt-overhead .closed{color:#ff453a}.pt-overhead .open{color:#28e85a}
 @keyframes pt-indicator{50%{opacity:.2}}@keyframes pt-travel{from{offset-distance:0%}to{offset-distance:100%}}@media(prefers-reduced-motion:reduce){.pt-indicator,.pt-beacon,.pt-moving{animation:none}}@media(max-width:380px){.pt-grid{grid-template-columns:1fr}.pt-top{align-items:flex-start}.pt-top h2{font-size:15px}.pt-top .chip{font-size:12px;padding:8px}.pt-step{font-size:10px}.pt-select{font-size:16px}}main{padding-bottom:100px!important}
 /* A single phone screen: map, controls and status occupy one fixed-height board. */
 body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(100dvh - var(--pt-header,44px) - var(--pt-nav,64px) - env(safe-area-inset-top,0px));padding:6px 6px 0!important;max-width:740px;overflow:hidden}body.pt-focused #v-priority{height:100%;min-height:0;gap:4px}body.pt-focused .top{padding-block:7px}body.pt-focused .top h1{font-size:13px}
@@ -510,8 +545,9 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  const clone=x=>JSON.parse(JSON.stringify(x));
  const keyGroups=s=>s.split('…').map(x=>x.split(',').map(n=>n.trim()).filter(Boolean));
  const canon=gs=>gs.filter(g=>g.length).map(g=>g.slice().sort().join(',')).join('|');
- // Място на знака: 1 е долу (вдясно от колата, която идва отдолу), после обратно на часовниковата стрелка.
- const direction=a=>'Място '+(Math.round((((a-270)%360+360)%360)/90)%4+1);
+ // Място на знака = квадрантът, в който стои (1 горе вдясно, 2 горе вляво, 3 долу вляво, 4 долу вдясно).
+ // Изчислява се от истинското място на знака, затова важи и за Т-, У- и Х-образни кръстовища.
+ const direction=i=>{const sc=T.sc,q=R.quadrants({...sc,hidden:T.hidden})[i];return q?'Квадрант '+q:'Знак';};
  const turns={L:'наляво',R:'надясно',S:'направо',U:'обратен завой'};
  function checkGroups(sc,groups){return root.PriorityRules.validate(sc,groups);}
  function curve(sc,c){
@@ -602,7 +638,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    {const signed=T.sc.arms.map((a,i)=>a.sign?i:-1).filter(i=>i>=0);const want=T.missing==='most'?signed.length-1:Math.min(+T.missing||1,signed.length-1);T.hidden=signed.length<2?[]:signed.map(i=>[Math.random(),i]).sort((x,y)=>x[0]-y[0]).slice(0,Math.max(1,want)).map(x=>x[1]).sort((a,b)=>a-b);}T.selArm=T.hidden[0]??0;T.hidden.forEach(i=>T.answers['plate-'+i]='no');
    save();draw();
  }
- function feedback(ok,lines){if(!ok)recordCheck(false);T.feedback={ok,lines};draw();}
+ function feedback(ok,lines,pairs){if(!ok)recordCheck(false);T.feedback={ok,lines,pairs:pairs||[]};draw();}
  function showInfo(title,html,topic){tickClock();dialog.innerHTML=`<h3>${title}</h3>${html}<div class="actions">${topic?theoryBtn(topic):''}${button('cancel-dialog','Затвори')}</div>`;dialog.showModal();}
  function showStats(){
    const h=T.history.filter(x=>x.id!==4),allChecks=h.flatMap(x=>x.checks||[]),correct=allChecks.filter(x=>x.ok).length,first=h.filter(x=>x.firstTry).length;
@@ -627,7 +663,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    const view=clone(sc),groupOf={};T.groups.forEach((g,i)=>g.forEach(n=>groupOf[n]=i+1));
    const hiddenAns={};T.hidden.forEach(i=>hiddenAns[i]={sign:T.answers['sign-'+i],plate:T.answers['plate-'+i]==='yes'});
    if(T.step<=1){view.hidden=T.hidden;T.hidden.forEach(i=>{if(view.arms[i].light){const v=T.answers['light-'+i];view.arms[i].light=v?decodeLight(v):{main:'off'};}});}
-   let svg=sc.layout==='boulevard'?boulevardSVG(sc,T.step>=2?groupOf:{}):R.render(view,{groupOf:T.step>=2?groupOf:{},hiddenAns,showPaths:T.passed,onlyPart:sc.expected?null:root.CourseReview.analysis(sc).part});
+   let svg=sc.layout==='boulevard'?boulevardSVG(sc,T.step>=2?groupOf:{}):R.render(view,{groupOf:T.step>=2?groupOf:{},hiddenAns,quadrants:T.step<=1&&T.hidden.length>0,selArm:T.step===1?T.selArm:null,showPaths:T.passed,onlyPart:sc.expected?null:root.CourseReview.analysis(sc).part});
    // Unique markers avoid cross-section SVG ID collisions.
    svg=svg.replaceAll('id="ah"','id="pt-ah"').replaceAll('id="ahk"','id="pt-ahk"').replaceAll('url(#ah)','url(#pt-ah)').replaceAll('url(#ahk)','url(#pt-ahk)');
    const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
@@ -646,18 +682,38 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
      svgEl.insertAdjacentHTML('beforeend',`<g data-pt-car="${w.n}" class="${T.departed?.has(w.n)?'pt-arrived':''}" transform="translate(${x},${y})" stroke="#fff" stroke-width="2" fill="none">${h}<text x="13" y="4" fill="#fff" stroke="none" font-size="12">${w.n}</text></g>`);
    });
    if(sc.overhead){const o=sc.overhead;for(let i=0;i<o.arrows.length;i++){const p=R.P(sc.arms[o.arm].a,110,i+.5),signal=o.signals?.[i],arrow={L:'↰',R:'↱',S:'↑'}[o.arrows[i]];svgEl.insertAdjacentHTML('beforeend',`<g transform="translate(${p[0]},${p[1]+35})"><rect x="-10" y="-13" width="20" height="26" fill="${signal?'#15181c':'#1758a8'}" stroke="#fff"/><text y="6" fill="${signal==='closed'?'#ff3b30':signal==='open'?'#27e95b':'#fff'}" text-anchor="middle" font-size="22" font-weight="bold">${signal?(signal==='closed'?'×':'↓'):arrow}</text></g>`);}}
+   const wrong=T.step===2&&T.feedback&&!T.feedback.ok?T.feedback.pairs||[]:[];
+   if(wrong.length){const [paths,dots]=conflictOverlay(sc,wrong.slice(0,2)),first=svgEl.querySelector('g.car,[data-pt-car]');if(first)first.insertAdjacentHTML('beforebegin',paths);else svgEl.insertAdjacentHTML('beforeend',paths);svgEl.insertAdjacentHTML('beforeend',dots);}
    return new XMLSerializer().serializeToString(svgEl).replaceAll('data-n=', 'data-pt-car=');
+ }
+ // Грешен ред: траекториите на двамата участници и критичната точка, където се срещат.
+ function pathOf(sc,name){const c=sc.cars.find(c=>c.n===name);if(c)return curve(sc,c);const w=(sc.walkers||[]).find(w=>w.n===name);if(!w)return null;const e=w.end||[w.p[0],w.p[1]-45];return [w.p,w.p,e,e];}
+ // Критична точка: първото място по пътя на пропускащия, където пресича другата траектория;
+ // ако само се вливат в една лента – първото място, където се доближават на ширина на кола.
+ function meeting(pa,pb){const N=90,A=Array.from({length:N+1},(_,i)=>point(pa,i/N)),B=Array.from({length:N+1},(_,i)=>point(pb,i/N));
+   const cross=(p,q,r,t)=>{const d=(q[0]-p[0])*(t[1]-r[1])-(q[1]-p[1])*(t[0]-r[0]);if(Math.abs(d)<1e-9)return null;const u=((r[0]-p[0])*(t[1]-r[1])-(r[1]-p[1])*(t[0]-r[0]))/d,v=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d;return u>=0&&u<=1&&v>=0&&v<=1?[p[0]+u*(q[0]-p[0]),p[1]+u*(q[1]-p[1])]:null;};
+   let hit=null;for(let i=0;i<N&&!hit;i++)for(let j=0;j<N;j++){const x=cross(A[i],A[i+1],B[j],B[j+1]);if(x){hit=[i,x];break;}}
+   let near=null;for(let i=Math.round(N*.1);i<=N&&!near;i++)for(const q of B)if(Math.hypot(A[i][0]-q[0],A[i][1]-q[1])<11){near=[i,[(A[i][0]+q[0])/2,(A[i][1]+q[1])/2]];break;}
+   const best=[hit,near].filter(Boolean).sort((x,y)=>x[0]-y[0])[0];return best?best[1]:null;}
+ function conflictOverlay(sc,pairs){
+   const line=(ps,col,dash)=>`<polyline points="${Array.from({length:61},(_,i)=>point(ps,i/60).map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="4.5" stroke-linecap="round" ${dash?'stroke-dasharray="9 6"':''} marker-end="url(#pt-ahc)" opacity=".95"/>`;
+   let s='<defs><marker id="pt-ahc" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs><g class="pt-conflict" pointer-events="none">',dots='<g class="pt-conflict" pointer-events="none">';const drawn=new Set();
+   for(const[a,b]of pairs){const pa=pathOf(sc,a),pb=pathOf(sc,b);if(!pa||!pb)continue;
+     if(!drawn.has(b)){s+=line(pb,'#16a34a',false);drawn.add(b);}
+     if(!drawn.has(a)){s+=line(pa,'#dc2626',true);drawn.add(a);}
+     const m=meeting(pa,pb);if(m)dots+=`<g transform="translate(${m[0].toFixed(1)},${m[1].toFixed(1)})"><circle r="15" fill="none" stroke="#dc2626" stroke-width="2.5" class="pt-crit-ring"/><circle r="10" fill="#dc2626" stroke="#fff" stroke-width="2"/><text y="4.5" font-size="14" font-weight="900" fill="#fff" text-anchor="middle">!</text></g>`;}
+   return [s+'</g>',dots+'</g>'];
  }
  function decodeLight(s){const [main,extra]=s.split('+');return {main,...(extra==='R'?{extraR:true}:extra==='L'?{extraL:true}:{})};}
  function codeLight(a){return a.main+(a.extraR?'+R':a.extraL?'+L':'');}
  function scene(){
    const sc=T.sc,canPhoto=false,pins='';
-   return `<div class="pt-view"><span class="small muted">${sc.custom||sc.random?esc(sc.title)+(sc.random?' · цел '+sc.sec+' s':''):'Схема '+sc.id+' · цел '+sc.sec+' s'}</span>${canPhoto&&!sc.referenceOnly?`<button class="chip" data-pt-act="photo">${T.photo?'Интерактивна':'Оригинал от листа'}</button>`:''}</div><div class="scheme-wrap pt-map ${T.animation>=0?'pt-run':''}" id="pt-scene">${renderScene()}${pins}</div>${!sc.referenceOnly&&!T.photo?'<div class="pt-legend"><span><i class="pt-dot"></i> Мигач</span><span>Стрелка = посока на маневрата</span></div>':'<p class="pt-note">Ръкописните бележки са твои решения, включително грешните. Проверяваме по отпечатания ключ „Отговори“.</p>'}`;
+   return `<div class="pt-view"><span class="small muted">${sc.custom||sc.random?esc(sc.title)+(sc.random?' · цел '+sc.sec+' s':''):'Схема '+sc.id+' · цел '+sc.sec+' s'}</span>${canPhoto&&!sc.referenceOnly?`<button class="chip" data-pt-act="photo">${T.photo?'Интерактивна':'Оригинал от листа'}</button>`:''}</div><div class="scheme-wrap pt-map ${T.animation>=0?'pt-run':''}" id="pt-scene">${renderScene()}${pins}</div>${T.step===2&&T.feedback&&!T.feedback.ok&&T.feedback.pairs?.length?'<div class="pt-conflict-legend"><span><i></i>има предимство</span><span><i class="y"></i>трябва да пропусне</span><span><b>!</b> критична точка – там се срещат</span></div>':''}${!sc.referenceOnly&&!T.photo?'<div class="pt-legend"><span><i class="pt-dot"></i> Мигач</span><span>Стрелка = посока на маневрата</span></div>':'<p class="pt-note">Ръкописните бележки са твои решения, включително грешните. Проверяваме по отпечатания ключ „Отговори“.</p>'}`;
  }
  function stage0(){return `<div class="q"><h3>Какво е кръстовището?</h3><div class="pt-grid">${select('config','Вид',configs.map(c=>[c,c]),T.answers.config)}${select('control','Регулиране',Object.entries(ctrlNames),T.answers.control)}</div><p class="pt-note">Ако липсват средства за регулиране, прецени дали пътищата са равнозначни. Изход от имот или черен път е отделен случай.</p></div><div class="actions">${button('direct','Пропусни →','ghost')}${button('check-config','Продължи')}</div>`;}
  function stage1(){
    const sc=T.sc;if(!T.hidden.length)return `<div class="q"><p>Няма знаци за възстановяване в тази схема.</p></div><div class="actions">${button('signals-done','Към колите')}</div>`;
-   const i=T.selArm,a=sc.arms[i];return `<button class="pt-signal-hint" data-pt-act="signal-info">Липсва ${T.hidden.length===1?'един знак':T.hidden.length+' знака'} – досети се по поставените · Б2 изисква спиране ⓘ</button><div class="pt-arm-choices">${T.hidden.map(k=>`<button class="chip ${k===i?'on':''}" data-pt-arm="${k}">${direction(sc.arms[k].a)} ${T.answers['sign-'+k]?'✓':'?'}</button>`).join('')}</div><div class="pt-grid">${select('sign-'+i,'Знак: '+direction(a.a),[['none','Без знак'],['B1','Б1 / Пропусни'],['B2','Б2 / STOP'],['B3','Б3 / Предимство']],T.answers['sign-'+i])}${select('plate-'+i,'Направление',[['no','Без Т13'],['yes','С Т13']],T.answers['plate-'+i])}</div><div class="actions">${button('direct','Пропусни →','ghost')}${button('check-signals','Провери знаците')}</div>`;
+   const i=T.selArm,a=sc.arms[i];return `<button class="pt-signal-hint" data-pt-act="signal-info">Липсва ${T.hidden.length===1?'един знак':T.hidden.length+' знака'} – досети се по поставените · Б2 изисква спиране ⓘ</button><div class="pt-arm-choices">${T.hidden.map(k=>`<button class="chip ${k===i?'on':''}" data-pt-arm="${k}">${direction(k)} ${T.answers['sign-'+k]?'✓':'?'}</button>`).join('')}</div><div class="pt-grid">${select('sign-'+i,'Знак: '+direction(i),[['none','Без знак'],['B1','Б1 / Пропусни'],['B2','Б2 / STOP'],['B3','Б3 / Предимство']],T.answers['sign-'+i])}${select('plate-'+i,'Направление',[['no','Без Т13'],['yes','С Т13']],T.answers['plate-'+i])}</div><div class="actions">${button('direct','Пропусни →','ghost')}${button('check-signals','Провери знаците')}</div>`;
  }
  function participantButton(c){const k=T.groups.findIndex(g=>g.includes(c.n)),kind=c.kind==='tram'?'трамвай':c.kind==='emergency'?'линейка':c.kind==='pedestrian'?'пешеходец':c.kind==='bicycle'?'велосипедист':'';return `<button class="num ${k>=0?'in':''}" data-pt-car="${c.n}" aria-pressed="${k>=0}" style="${k>=0?'--gc:'+R.GC[k%R.GC.length]:''}" ${T.passed||T.departed?.has(c.n)?'disabled':''}>${c.n}${kind?'<small>'+kind+'</small>':''}</button>`;}
  function stage2(){
@@ -687,12 +743,12 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  const theoryBtn=(id,label='📖 Теория')=>`<button class="btn ghost" data-theory="${id}">${label}</button>`;
  function advance(record=true){if(record)recordCheck(true);T.feedback=null;T.step++;draw();}
  function checkSignals(){
-   const errors=[];T.hidden.forEach(i=>{const a=T.sc.arms[i];if(a.light){if(T.answers['light-'+i]!==codeLight(a.light))errors.push(direction(a.a)+': сравни сигнала с фазата на конкретната задача.');}else{if(!(T.answers['sign-'+i]===a.sign||['B1','B2'].includes(a.sign)&&['B1','B2'].includes(T.answers['sign-'+i])))errors.push(direction(a.a)+': знакът от листа е '+a.sign.replace('B','Б')+'.');if(T.answers['plate-'+i]!== (a.plate?'yes':'no'))errors.push(direction(a.a)+(a.plate?': нужно е Т13 за завиващия път с предимство.':': тази схема няма табела Т13.'));}});
+   const errors=[];T.hidden.forEach(i=>{const a=T.sc.arms[i];if(a.light){if(T.answers['light-'+i]!==codeLight(a.light))errors.push(direction(i)+': сравни сигнала с фазата на конкретната задача.');}else{if(!(T.answers['sign-'+i]===a.sign||['B1','B2'].includes(a.sign)&&['B1','B2'].includes(T.answers['sign-'+i])))errors.push(direction(i)+': знакът от листа е '+a.sign.replace('B','Б')+'.');if(T.answers['plate-'+i]!== (a.plate?'yes':'no'))errors.push(direction(i)+(a.plate?': нужно е Т13 за завиващия път с предимство.':': тази схема няма табела Т13.'));}});
    T.attempts++;if(errors.length)feedback(false,errors);else advance();
  }
- function partial(sc,names){return root.PriorityRules.validate(sc,[names],{complete:false,departed:T.departed}).errors;}
+ function partial(sc,names){return root.PriorityRules.validate(sc,[names],{complete:false,departed:T.departed});}
  function animate(single=false){
-   const start=single?T.cur:0;if(single){const errs=partial(T.sc,T.groups[start]||[]);T.attempts++;if(errs.length)return feedback(false,errs);recordCheck(true);}else T.departed.clear();
+   const start=single?T.cur:0;if(single){const res=partial(T.sc,T.groups[start]||[]);T.attempts++;if(res.errors.length)return feedback(false,res.errors,res.pairs);recordCheck(true);}else T.departed.clear();
    if(!root.CourseReview.analysis(T.sc).assessable)return;const token=++T.motionToken;T.animation=start;draw();
    function run(group){const begun=performance.now(),sc=T.sc;
      function frame(now){if(token!==T.motionToken||T.animation<0||section.hidden)return;const t=Math.min(1,(now-begun)/1800);
@@ -740,7 +796,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    if(act==='check-road'){T.attempts++;if(T.answers.road!=='Двупосочен')return feedback(false,['Автомобил 1 навлиза в двупосочен път — това е отговорът в ключа от листа.']);recordCheck(true);T.groups=[['1']];T.feedback=null;finish();draw();return;}
    if(act==='check-groups'){
      T.attempts++;const sc=clone(T.sc);const result=checkGroups(sc,T.groups);
-     if(!result.ok){T.checked=true;return feedback(false,result.errors.concat(result.reference?['Ключ: '+result.reference.map(g=>g.join(', ')).join(' … ')]:[]));}
+     if(!result.ok){T.checked=true;return feedback(false,result.errors.concat(result.reference?['Ключ: '+result.reference.map(g=>g.join(', ')).join(' … ')]:[]),result.pairs);}
      recordCheck(true);T.feedback=null;finish();if(result.efficient===false)T.feedback={ok:true,lines:['Безопасно решение с повече групи от минималното.'],efficient:false};draw();return;
    }
    if(act==='play')return animate();
@@ -752,4 +808,4 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function openById(id){const i=bank.findIndex(x=>String(x.id)===String(id));if(i<0)return false;nav.click();reset(i);return true;}
  root.PriorityTrainer={bank,state:T,reset,draw,open:openById,currentId:()=>T.sc.id,currentTitle:()=>T.sc.title,snapshot:()=>{const svg=section.querySelector('#pt-scene svg');return svg?svg.outerHTML:'';}};
 })(typeof window==='undefined'?globalThis:window);
-</script><link rel="stylesheet" href="review.css?v=20261208i"><script src="theory.js?v=20261208i"></script><script src="explanations.js?v=20261208i"></script><script src="quizzes.js?v=20261208i"></script><script src="config.js?v=20261208i"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261213a"></script></body></html>
+</script><link rel="stylesheet" href="review.css?v=20261213b"><script src="theory.js?v=20261213b"></script><script src="explanations.js?v=20261213b"></script><script src="quizzes.js?v=20261213b"></script><script src="config.js?v=20261213b"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261213b"></script></body></html>

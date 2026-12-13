@@ -75,7 +75,7 @@
    return {cars,mv,perm,part,cons,conf,after,level,groups,minGroups:assessable?groups.length:null,deadlock,invalid,unresolved,assessable,bent:E.mainBent(sc),overridden,dutyLevel:(a,b)=>lvlOf.get(a+':'+b)||0,why:(a,b)=>reason.get(a+':'+b)||(()=>{const o=overridden.find(([x,y])=>x===b&&y===a);return o?'Правилата се прилагат по ред: '+cars[a].n+' минава след '+cars[b].n+' по по-силно правило (знак, трамвай или дясна ръка), затова задължението на '+cars[b].n+' да пропусне '+cars[a].n+' („'+o[2]+'“) отпада.':'Зададена зависимост за това упражнение.';})()};
  }
  function validate(sc,groups,{complete=true,departed=new Set()}={}){
-   const an=analyze(sc),errors=[],seen=new Set(),positions=new Map(),eligible=new Set(an.cars.filter((c,i)=>an.part[i]).map(c=>c.n));
+   const an=analyze(sc),errors=[],pairs=[],seen=new Set(),positions=new Map(),eligible=new Set(an.cars.filter((c,i)=>an.part[i]).map(c=>c.n));
    if(!an.assessable)return {ok:false,assessable:false,errors:[an.deadlock?'Има циклично изчакване. Без допълнително условие или договорка няма автоматично оценим ред.':'Липсват достатъчно условия за автоматична оценка на този ред.'],an};
    const gs=groups.filter(g=>g.length);
    for(let k=0;k<gs.length;k++)for(const n of gs[k]){
@@ -85,8 +85,8 @@
    if(complete)for(const n of eligible)if(!seen.has(n))errors.push('Участник '+n+' не е включен в реда.');
    if(!complete&&!seen.size)errors.push('Първо избери участниците в групата.');
    for(const[a,b]of an.cons){const A=an.cars[a].n,B=an.cars[b].n;if(!seen.has(A))continue;if(departed.has(B))continue;
-     if(!positions.has(B)||positions.get(A)<=positions.get(B))errors.push(A+' трябва първо да пропусне '+B+'. '+an.why(a,b));}
-   return {ok:!errors.length,assessable:true,errors:[...new Set(errors)],efficient:!errors.length&&gs.length===an.minGroups,reference:an.groups.map(g=>g.map(i=>an.cars[i].n)),an};
+     if(!positions.has(B)||positions.get(A)<=positions.get(B)){errors.push(A+' трябва първо да пропусне '+B+'. '+an.why(a,b));if(an.conf[a][b])pairs.push([A,B]);}}
+   return {ok:!errors.length,assessable:true,errors:[...new Set(errors)],pairs,efficient:!errors.length&&gs.length===an.minGroups,reference:an.groups.map(g=>g.map(i=>an.cars[i].n)),an};
  }
  function schedules(sc){
    const an=analyze(sc);if(!an.assessable)return {count:null,minGroups:null};const active=an.cars.map((c,i)=>an.part[i]?i:-1).filter(i=>i>=0),n=active.length;
