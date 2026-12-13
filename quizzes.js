@@ -5,7 +5,7 @@
  let data,pending;const states={};let saved={};try{saved=JSON.parse(localStorage.getItem('priority-quiz-v1')||'{}')||{}}catch{}
  const persist=()=>{try{localStorage.setItem('priority-quiz-v1',JSON.stringify(saved))}catch{}};
  const modal=document.createElement('dialog');modal.className='pt-dlg quiz-dialog';document.body.append(modal);
- for(const [key,title,icon]of [['categories','Категории','▤'],['priority-questions','Предимство','◇']]){
+ for(const [key,title,icon]of [['categories','Изпит: категории','▤'],['priority-questions','Изпит: предимство','◇']]){
    const section=document.createElement('section');section.id='v-'+key;section.className='quiz-screen';section.hidden=true;$('main').append(section);
    const nav=document.createElement('button');nav.dataset.tab=key;nav.innerHTML='<span class="ti">'+icon+'</span>'+title;$('.tabbar').append(nav);
    const s=states[key]={key,title,section,bank:null,index:0,selected:new Set(),checked:false,wrongOnly:false,session:0};
