@@ -39,7 +39,7 @@
     .acc-opt{display:flex;gap:8px;align-items:flex-start;font-weight:500 !important;flex-direction:row !important}
     .acc-users{display:flex;flex-direction:column;gap:6px}
     .acc-users div{display:flex;gap:8px;align-items:center;justify-content:space-between}
-    .acc-menu{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}.acc-menu .btn{width:100%;text-align:left;justify-content:flex-start;padding:12px 14px;font-size:15px}
+    .acc-menu{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}.acc-menu .btn{display:flex!important;flex-wrap:wrap;align-items:center;gap:4px 6px}.acc-menu .btn small{flex-basis:100%;display:block;font-weight:400;font-size:12px;line-height:1.3;opacity:.8}.acc-sec{margin:8px 0 0;font:700 11px inherit;letter-spacing:.06em;text-transform:uppercase;opacity:.6}.acc-menu .btn{width:100%;text-align:left;justify-content:flex-start;padding:12px 14px;font-size:15px}
     .staff-only{display:none !important}body.is-staff .staff-only{display:inline-flex !important}
     .acc-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--sign-red,#d32);color:#fff;font:700 11px/18px inherit;text-align:center}
     .acc-card{border:1.5px solid var(--line,#ccd);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px;font-size:14px}
@@ -131,15 +131,18 @@
     const n = noticeCount(), admin = p.role === 'admin';
     dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role]}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>${msg()}
       <div class="acc-menu">
-        <button class="btn ${n ? 'primary' : 'ghost'}" data-acc="inbox">🔔 Известия${n ? ' <span class="acc-badge">' + n + ' нови</span>' : ''}</button>
-        <button class="btn ${notesCount() ? 'primary' : 'ghost'}" data-acc="notes">📝 ${admin ? 'Забележки от учителя' : 'Забележки към администратора'}${notesCount() ? ' <span class="acc-badge">' + notesCount() + ' ' + (admin ? 'нови' : 'нов отговор') + '</span>' : ''}</button>
-        <button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button>
-        <button class="btn ghost" data-acc="new-report">⚑ Отбележи отворената задача като грешна</button>
-        <button class="btn ghost" data-acc="history">📜 История на корекциите</button>
+        <p class="acc-sec">Входящи</p>
+        <button class="btn ${n ? 'primary' : 'ghost'}" data-acc="inbox">🔔 Известия${n ? ' <span class="acc-badge">' + n + ' нови</span>' : ''}<small>Въпроси от курсистите (отговаряш тук)${admin ? ', корекции от учителя' : ''} и сигнали за грешки</small></button>
+        <button class="btn ${notesCount() ? 'primary' : 'ghost'}" data-acc="notes">📝 ${admin ? 'Забележки от учителя' : 'Забележки към администратора'}${notesCount() ? ' <span class="acc-badge">' + notesCount() + ' ' + (admin ? 'нови' : 'нов отговор') + '</span>' : ''}<small>${admin ? 'Какво учителят иска да се промени в приложението' : 'Пиши какво да се промени във функциите или изгледа'}</small></button>
+        <p class="acc-sec">Задачи и отговори</p>
+        <button class="btn ghost" data-acc="new-report">✎ Поправи отговора на отворената задача<small>Верен ред на кръстовище или верен отговор на въпрос · или само сигнал</small></button>
+        <button class="btn ghost" data-acc="history">📜 История на корекциите<small>Кой, кога и какво е поправил</small></button>
+        <p class="acc-sec">Курсисти и профил</p>
+        <button class="btn ghost" data-acc="students">📊 Напредък на курсистите<small>Времена, решени кръстовища и тестове</small></button>
         <button class="btn ghost" data-acc="contact">✉ Имейл за известия${p.contact_email ? ' <span class="small muted">(' + esc(p.contact_email) + ')</span>' : ''}</button>
-        ${admin ? '<button class="btn ghost" data-acc="roles">👥 Роли на потребителите</button>' : ''}
+        ${admin ? '<button class="btn ghost" data-acc="roles">👥 Роли на потребителите<small>Кой е курсист, учител или администратор</small></button>' : ''}
       </div>
-      <p class="small muted">В „Известия“ са въпросите от курсистите${admin ? ', корекциите от учителя' : ''} и сигналите. В „Забележки“ ${admin ? 'учителят пише какво да се промени в приложението' : 'пишеш на администратора какво да се промени във функциите или изгледа'}. Видиш ли грешка в задача – натисни ⚑ горе до нея.</p>
+      <p class="small muted">Бърз път: бутонът <b>✎ Поправи</b> горе до всяка задача и въпрос.</p>
       <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
@@ -171,7 +174,7 @@
       <div class="actions"><button class="btn ghost" data-acc="close">Затвори</button></div>`;
   }
 
-  /* ---- Корекции: ⚑ „Отбележи като грешна“ (учител/администратор) ---- */
+  /* ---- Корекции: ✎ „Поправи отговора“ (учител/администратор) ---- */
   function currentQuestion() {
     if (!A.questions) return null;
     return A.questions.categories.concat(A.questions.priority).find(q => String(q.id) === String(A.item).replace(/\D/g, ''));
@@ -211,14 +214,14 @@
       const q = currentQuestion();
       body = `<p class="acc-task">📝 <b>Въпрос № ${esc(A.item)}</b></p>`;
       if (!A.questions) body += '<p class="small muted">Зареждам въпроса…</p>';
-      else if (!q) body += '<p class="small">Този въпрос не е намерен. Затвори и натисни ⚑ до въпроса.</p>';
+      else if (!q) body += '<p class="small">Този въпрос не е намерен. Затвори и натисни „✎ Поправи“ до въпроса.</p>';
       else body += `${thumb(q.image, 'Илюстрация към въпроса')}<p><b>${esc(q.q)}</b></p>
         <p class="small">Отметни <b>верните</b> отговори:</p>
         <div class="acc-form">${q.options.map((o, i) => `<label class="acc-opt"><input type="checkbox" name="acc-correct" value="${i}" ${q.correct.includes(i) ? 'checked' : ''}> <span>${esc(o)}${(q._origCorrect || []).includes(i) ? ' <span class="small muted">(верен по ИААА)</span>' : ''}${i >= q._origOptions.length ? ' <span class="small muted">(добавен от учител)</span>' : ''}</span></label>`).join('')}</div>
         <label>Верният отговор липсва? Напиши го тук (по желание)<input id="acc-added" maxlength="300" placeholder="текст на верния отговор"></label>`;
     }
     const hist = historyFor(A.kind, A.kind === 'worksheet' ? A.item : String(A.item).replace(/\D/g, ''));
-    dlg.innerHTML = `<h3>⚑ Отбележи като грешна</h3>${msg()}
+    dlg.innerHTML = `<h3>✎ Поправи отговора</h3><p class="small muted">Знаеш верния отговор – поправи го (важи веднага за всички). Не си сигурен – изпрати само сигнал към администратора.</p>${msg()}
       <form class="acc-form" data-acc-form="fix">${body}
         <label>Обяснение защо това е верният отговор (виждат го курсистите)<textarea id="acc-note" rows="3" maxlength="1500" required placeholder="напр. 3 е на пътя без предимство, затова пропуска 5 (чл. 50, ал. 1 ЗДвП)"></textarea></label>
         <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Поправи – важи веднага за всички</button>
