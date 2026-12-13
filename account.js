@@ -119,8 +119,8 @@
     const n = A.user ? noticeCount() : 0;
     const icon = '<span class="acc-ava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7.2 8.5-7.2s7.9 2.6 8.5 7.2z"/></svg></span>';
     const label = A.profile ? `<span class="acc-name">${esc(A.profile.display_name || 'Профил')}${isStaff() ? (A.profile.display_name && A.profile.display_name !== ROLE[A.profile.role] ? '<small>' + ROLE[A.profile.role] + '</small>' : '') : '<small>Моят профил</small>'}</span>` : '<span class="acc-name">Вход</span>';
-    btn.innerHTML = icon + label + (n ? ' <span class="acc-badge" aria-label="' + n + ' нови известия">🔔 ' + n + '</span>' : '');
-    btn.title = n ? n + ' нови известия' : 'Профил';
+    btn.innerHTML = icon + label;
+    btn.title = A.user ? 'Профил: име, имейл, изход' : 'Вход'; btn.setAttribute('aria-label', btn.title);
     window.PRNav?.refresh?.();
   }
   const isStaff = () => A.profile && (A.profile.role === 'teacher' || A.profile.role === 'admin');
@@ -180,34 +180,14 @@
     if (cur && cur.q) return 'Въпрос № ' + cur.q.id;
     return window.PriorityTrainer?.currentTitle?.() || '';
   }
+  // Инструментите на учителя/администратора са в ☰ Меню; тук остава само профилът.
   function drawStaffMenu(p) {
-    const admin = p.role === 'admin', asks = openAsks().length, cur = currentItemName();
-    const badge = n => n ? `<span class="acc-badge">${n}</span>` : '';
-    const tile = (act, ico, title, sub, n, more) => `<button class="acc-tile ${n ? 'hot' : ''} ${more?.wide ? 'wide' : ''}" data-acc="${act}"${more?.mode ? ` data-mode="${more.mode}"` : ''}><span class="ico" aria-hidden="true">${ico}</span><span class="txt"><span class="t">${title}</span>${sub ? `<small>${sub}</small>` : ''}</span>${badge(n)}</button>`;
-    const link = (act, ico, title, sub) => `<button class="acc-link" data-acc="${act}"><span class="ico" aria-hidden="true">${ico}</span><span>${title}${sub ? `<small>${sub}</small>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>`;
-    const myOpen = A.reports.filter(r => r.status === 'open' && r.author === A.user.id).length;
-    const qNew = newNoteAnswers().filter(n => n.topic === 'other').length, pNew = newNoteAnswers().length - qNew;
-    const name = p.display_name && p.display_name !== ROLE[p.role] ? esc(p.display_name) + ' ' : '';
-    dlg.innerHTML = `<h3 class="acc-title">${name}<span class="acc-pill">${ROLE[p.role]}</span></h3>${msg()}
-      <div class="acc-tiles">
-        ${admin
-          ? tile('queue', '📥', 'За преглед', noticeCount() ? noticeParts().join(' · ') : 'Всичко е прегледано ✓', noticeCount(), { wide: true })
-            + tile('students', '👥', 'Курсисти', 'Напредък и пробни изпити')
-            + tile('roles', '🔑', 'Роли', 'Курсист, учител, администратор')
-          : tile('asks', '💬', 'Въпроси от курсисти', asks ? asks + (asks === 1 ? ' чака отговор' : ' чакат отговор') : 'Няма чакащи ✓', asks)
-            + tile('students', '👥', 'Курсисти', 'Списък и напредък')
-            + tile('notes', '❓', 'Въпроси към администратора', qNew ? 'Има нов отговор' : 'Питай за нещо', qNew, { mode: 'q' })
-            + tile('notes', '💡', 'Предложения към администратора', pNew ? 'Има нов отговор' : 'Функции или изглед', pNew, { mode: 'p' })}
-        ${tile('solve', '🚦', 'Решавай кръстовища', 'Затваря менюто и отваря задачите', 0, { wide: true })}
-      </div>
-      <p class="acc-sub">Други</p>
-      <div class="acc-links">
-        ${link('new-report', '✎', 'Поправи отговора', cur ? 'на отворената задача: <b>' + esc(cur) + '</b>' : 'Отвори задача или въпрос')}
-        ${admin ? '' : link('myreports', '⚑', 'Сигнали за грешки', myOpen ? myOpen + ' чакат администратора' : 'Изпратените сигнали')}
-        ${link('history', '📜', 'История на корекциите', 'Кой, кога и какво е поправил')}
-        ${link('contact', '✉', 'Имейл за известия', p.contact_email ? esc(p.contact_email) : '')}
-        ${link('logout', '🚪', 'Изход от профила', '')}
-      </div>`;
+    dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || ROLE[p.role])} <span class="acc-pill">${ROLE[p.role]}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>
+      <p class="small muted">Служебен профил${isStaffLogin(A.user) ? ': ' + esc(A.user.email.replace(STAFF_DOMAIN, '')) : ''}</p>${msg()}
+      <p class="small">Въпросите от курсистите, курсистите${p.role === 'admin' ? ', ролите и всичко за преглед' : ' и писмата до администратора'} са в <b>☰ Меню → ${ROLE[p.role]}</b>.</p>
+      <form class="acc-form" data-acc-form="name"><label>Име, което виждат другите<input id="acc-name" value="${esc(p.display_name || '')}" maxlength="60" required></label><button class="btn ghost" type="submit">Запази името</button></form>
+      <div style="margin-top:10px">${contactForm(p)}</div>
+      <div class="actions"><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
   function drawLogin() {
@@ -574,7 +554,7 @@
       return;
     }
     if (A.view === 'myreports') {
-      dlg.innerHTML = `<h3>⚑ Сигнали за грешки</h3>${msg()}${errHtml}<p class="small muted">Сигналите отиват при администратора. Изпраща се с ✎ до задачата → „Не знам верния – само сигнал“.</p>
+      dlg.innerHTML = `<h3>⚑ Сигнали за грешки</h3>${msg()}${errHtml}<p class="small muted">Сигналите отиват при администратора. Изпраща се от „ⓘ За задачата“ → „✎ Поправи отговора“ → „Не знам верния – само сигнал“.</p>
         <p class="acc-sub">Чакат администратора (${open.length})</p>${open.length ? open.map(reportCard).join('') : '<p class="small muted">Няма чакащи ✓</p>'}
         ${closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(reportCard).join('')}</details>` : ''}${back}`;
       return;
@@ -907,6 +887,7 @@
     if (A.pendingRole) { A.roleFocus = A.pendingRole.id; A.pendingRole = null; draw(); return true; }
     if (!A.user) { if (A.view === 'main') return false; A.view = 'main'; draw(); return true; }
     if (A.view === 'main' || A.view === 'ask') return false;
+    if (A.fromNav && !A.parent) { A.fromNav = false; return false; }
     if (A.parent === 'close') { A.parent = null; return false; }
     A.view = A.parent || 'main'; A.parent = null; A.fromReport = null; A.msg = ''; draw(); return true;
   }
@@ -927,11 +908,12 @@
     ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw();
     if (!dlg.open) dlg.showModal();
     if (act === 'main' || act === 'login') return;
+    A.fromNav = true;
     const b = document.createElement('button'); b.dataset.acc = act; if (mode) b.dataset.mode = mode; b.hidden = true; dlg.append(b); b.click(); b.remove();
   };
 
   /* ---------- събития ---------- */
-  btn.addEventListener('click', () => { ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw(); dlg.showModal(); });
+  btn.addEventListener('click', () => { A.fromNav = false; ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw(); dlg.showModal(); });
   dlg.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-acc]'); if (!b) return;
     ev.preventDefault(); ev.stopPropagation();

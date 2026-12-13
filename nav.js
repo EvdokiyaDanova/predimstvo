@@ -9,7 +9,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MODES = {
-    priority: { ico: '🚦', name: 'Кръстовища', sub: 'Подреди кой минава пръв – по схеми от курса и случайни ситуации' },
+    priority: { ico: '🚦', name: 'Кръстовища', sub: 'Подреди кой минава пръв – задачи от курса и случайни ситуации' },
     categories: { ico: '🪪', name: 'Изпит: категории', sub: 'Изпитни въпроси за категориите и правоспособността' },
     'priority-questions': { ico: '⚠️', name: 'Изпит: предимство', sub: 'Изпитни въпроси за знаци, светофари и предимство' }
   };
@@ -21,11 +21,11 @@
     .acc-return{bottom:calc(env(safe-area-inset-bottom,0px) + 16px)!important}
     .top{gap:8px!important}.top>.b3,.top>.cat{display:none!important}
     .top h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-    .nav-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;border:1.5px solid #ffffff59;background:transparent;color:#fff;border-radius:10px;padding:2px 10px;font:700 14px var(--body);cursor:pointer;white-space:nowrap}
+    .nav-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:1.5px solid #ffffff59;background:transparent;color:#fff;border-radius:10px;padding:2px 10px;font:700 14px var(--body);cursor:pointer;white-space:nowrap}
     .nav-btn:hover,.nav-btn:focus-visible{background:#ffffff1f;border-color:#fff}
     .nav-btn .bars{font-size:18px;line-height:1}
     .nav-btn .dot{background:var(--sign-red,#c22);color:#fff;border-radius:999px;font-size:11px;padding:1px 6px;margin-left:2px}
-    .nav-mode{flex:0 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.15;padding:3px 10px;border-color:var(--sign-yellow,#f6c400)}
+    .nav-mode{flex:1 1 auto;max-width:260px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.15;padding:3px 10px;border-color:var(--sign-yellow,#f6c400)}
     .nav-mode small{font:600 10px var(--body);text-transform:uppercase;letter-spacing:.06em;color:#ffffffb3}
     .nav-mode b{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
     @media(max-width:360px){.nav-menu .t{display:none}}@media(max-width:400px){.nav-mode b{font-size:13px}}
@@ -42,7 +42,7 @@
     .nav-sec>h2{display:flex;align-items:center;gap:8px;margin:0;padding:10px 14px 4px;font:800 12px var(--body);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
     .nav-sec>p{margin:0;padding:0 14px 8px;font-size:12.5px;color:var(--muted)}
     .nav-sec.role-teacher{border-left:5px solid #2f7de1}.nav-sec.role-admin{border-left:5px solid #b4469b}.nav-sec.role-student{border-left:5px solid #15803d}.nav-sec.mode{border-left:5px solid var(--sign-yellow,#f6c400)}.nav-sec.task{border-left:5px solid var(--muted)}
-    .nav-pill{font-size:11px;letter-spacing:.04em;padding:2px 8px;border-radius:999px;color:#fff;background:#2f7de1}.role-admin .nav-pill{background:#b4469b}.role-student .nav-pill{background:#15803d}
+    .nav-pill{font-size:11px;letter-spacing:.04em;padding:2px 8px;border-radius:999px;color:#fff;background:#1d5fb8}.role-admin .nav-pill{background:#93307d}.role-student .nav-pill{background:#11692f}.nav-pill.guest{background:#555d66}
     .nav-item{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:600 15px/1.3 var(--body);text-align:left;cursor:pointer}
     .nav-item:hover,.nav-item:focus-visible{background:color-mix(in srgb,var(--sign-yellow,#f6c400) 14%,var(--surface))}
     .nav-item .ico{width:28px;text-align:center;font-size:20px;flex:none}
@@ -55,7 +55,10 @@
     @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .nav-item.danger{color:#ff9b9b}}:root[data-theme="dark"] .nav-item.danger{color:#ff9b9b}
     .nav-menu .t{display:flex;flex-direction:column;line-height:1.1}.nav-menu .t small{font:600 10px var(--body);text-transform:uppercase;letter-spacing:.06em;color:#ffffffb3}
     @media(max-width:520px){body.nav-in .acc-btn .acc-name{display:none!important}body.nav-in .acc-btn{padding:4px!important}.acc-btn{max-width:30vw!important}.acc-btn .acc-badge,.acc-btn .acc-name small{display:none!important}.acc-btn .acc-name{overflow:hidden;text-overflow:ellipsis}}
-    .pt-task-btn{font-weight:700!important;white-space:nowrap;margin-left:auto}@media(max-width:370px){.pt-task-btn span{display:none}}
+    .pt-task-btn{font-weight:700!important;white-space:nowrap;margin-left:auto}@media(max-width:400px){.pt-task-btn .long{display:none}}
+    .pt-toolbar .chip,.quiz-main-bar .chip,.quiz-meta .chip{min-height:44px}
+    .acc-btn{min-height:44px;min-width:44px;justify-content:center}
+    @media(max-width:420px){.nav-menu .t small{display:none}}
   </style>`);
 
   const header = $('header.top');
@@ -78,7 +81,7 @@
       return { kind: 'worksheet', id: String(P.currentId()), title: P.currentTitle(), topic: P.topic(), noun: 'задача' };
     }
     const q = window.PRQuiz?.info?.(); if (!q) return null;
-    if (q.exam) return { exam: true, title: 'Пробен изпит', noun: 'изпит' };
+    if (q.exam === 'run') return { exam: true, title: 'Пробен изпит', noun: 'изпит' };
     if (!q.q) return null;
     return { kind: 'question', id: String(q.q.id), title: 'Въпрос № ' + q.q.id, topic: q.topic, noun: 'въпрос' };
   }
@@ -90,11 +93,11 @@
 
   const item = (attrs, ico, title, sub, extra) => `<button class="nav-item" ${attrs}><span class="ico" aria-hidden="true">${ico}</span><span class="txt">${title}${sub ? `<small>${sub}</small>` : ''}</span>${extra || '<span class="chev" aria-hidden="true">›</span>'}</button>`;
   const cnt = n => n ? `<span class="cnt" aria-label="${n} нови">${n}</span>` : '';
-  const sec = (cls, title, note, body) => `<section class="nav-sec ${cls}"><h2>${title}</h2>${note ? `<p>${note}</p>` : ''}${body}</section>`;
+  const sec = (cls, title, note, body) => `<section class="nav-sec ${cls}">${kind === 'full' ? `<h2>${title}</h2>` : ''}${note ? `<p>${note}</p>` : ''}${body}</section>`;
 
   function modeSec() {
     const cur = tab();
-    return sec('mode', '🔀 Какво упражняваш', 'Сменя целия екран и вида задачи.', Object.entries(MODES).map(([k, m]) =>
+    return sec('mode', '🔀 Какво упражняваш', 'Сменя целия екран.', Object.entries(MODES).map(([k, m]) =>
       item(`data-nav-mode="${k}" ${k === cur ? 'aria-current="page"' : ''}`, m.ico, m.name, m.sub, k === cur ? '<span class="here">Сега си тук</span>' : '')).join(''));
   }
   function taskSec(a) {
@@ -125,10 +128,11 @@
         + item('data-nav-acc="myreports"', '⚑', 'Моите сигнали за грешки', a.myOpen ? a.myOpen + ' чакат администратора' : 'Изпратените сигнали')
         + item('data-nav-acc="history"', '📜', 'История на корекциите', 'Кой, кога и какво е поправил'));
     }
-    return sec('role-student', '🚗 Моето обучение ' + pill('student'), '',
+    const run = window.PRQuiz?.info?.()?.exam === 'run' && tab() !== 'priority';
+    return sec('role-student', '🚗 Моето обучение ' + (a.user ? pill('student') : '<span class="nav-pill guest">Гост</span>'), '',
       item('data-nav-do="stats"', '📊', 'Моят напредък', 'В „' + MODES[tab()].name + '“: ' + esc(progress()))
       + (a.user ? item('data-nav-acc="myasks"', '💬', 'Моите въпроси към учителя', a.myAnswers ? 'Имаш нов отговор' : 'Всички въпроси и отговори', cnt(a.myAnswers)) : '')
-      + item('data-theory="order"', '📚', 'Цялата теория', 'Всички правила за предимство със схеми')
+      + (run ? '' : item('data-theory="order"', '📚', 'Цялата теория', 'Всички правила за предимство със схеми'))
       + item('data-nav-do="tour"', '🧭', 'Как е подредено приложението', 'Кое меню за какво е'));
   }
   function profileSec(a) {
@@ -137,8 +141,7 @@
       item('data-nav-acc="login"', '🔓', 'Вход или нов профил', 'За курсисти – с имейл. Учители – със служебно име.'));
     const staff = a.role === 'teacher' || a.role === 'admin';
     return sec('', '👤 Профил', '',
-      item('data-nav-acc="main"', '🪪', esc(a.name || 'Моят профил'), ROLE[a.role] + (staff ? '' : ' · име и имейл за известия'))
-      + (staff ? item('data-nav-acc="contact"', '✉', 'Имейл за известия', '') : '')
+      item('data-nav-acc="main"', '🪪', esc(a.name && a.name !== ROLE[a.role] ? a.name : 'Моят профил'), ROLE[a.role] + ' · име и имейл за известия')
       + item('data-nav-acc="logout"', '🚪', 'Изход от профила', '', '').replace('class="nav-item"', 'class="nav-item danger"'));
   }
 
@@ -153,7 +156,8 @@
     else if (kind === 'task') body = taskSec(a) || sec('task', 'Няма отворена задача', '', '');
     else body = modeSec() + taskSec(a) + roleSec(a) + profileSec(a);
     dlg.classList.toggle('task', kind !== 'full');
-    dlg.innerHTML = `<div class="nav-head">${head}<button class="nav-x" data-nav-close aria-label="Затвори менюто" title="Затвори">✕</button></div>${body}`;
+    dlg.setAttribute('aria-label', kind === 'task' ? 'За задачата' : kind === 'mode' ? 'Смени раздела' : 'Меню');
+    dlg.innerHTML = `<div class="nav-head">${head}<button class="nav-x" data-nav-close aria-label="Затвори" title="Затвори">✕</button></div>${body}`;
   }
   function open(k) { kind = k; draw(); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; dlg.querySelector('[aria-current="page"],.nav-item')?.focus({ preventScroll: true }); }
 
@@ -177,6 +181,7 @@
     if (!dlg.contains(e.target)) return;
     const b = e.target.closest('[data-nav-close],[data-nav-mode],[data-nav-acc],[data-nav-do]'); if (!b) return;
     dlg.close();
+    if (b.dataset.navMode && b.dataset.navMode !== tab() && window.PRQuiz?.info?.()?.exam === 'run') { window.PRQuiz.back(); return; }
     if (b.dataset.navMode) { window.__navSwitch = true; try { $('.tabbar [data-tab="' + b.dataset.navMode + '"]')?.click(); } finally { window.__navSwitch = false; } return; }
     if (b.dataset.navAcc) return window.PRAccount?.go?.(b.dataset.navAcc, b.dataset.navModeArg);
     const d = b.dataset.navDo;
