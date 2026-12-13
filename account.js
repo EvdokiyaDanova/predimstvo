@@ -38,7 +38,7 @@
     .acc-pill{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--sign-yellow,#f6c400);color:#111}
     .acc-opt{display:flex;gap:8px;align-items:flex-start;font-weight:500 !important;flex-direction:row !important}
     .acc-users{display:flex;flex-direction:column;gap:6px}
-    .acc-users div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+    .acc-users .acc-user{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line,#ccd)}.acc-user span small{display:block;font-size:12px;opacity:.7}.acc-users select{min-height:44px;font-size:15px;padding:6px 8px;border-radius:10px;border:1.5px solid var(--line,#ccd);background:var(--surface,#fff);color:var(--ink,#111)}
     .acc-menu{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}.acc-menu .btn{display:flex!important;flex-wrap:wrap;align-items:center;gap:4px 6px}.acc-menu .btn small{flex-basis:100%;display:block;font-weight:400;font-size:12px;line-height:1.3;opacity:.8}.acc-sec{margin:8px 0 0;font:700 11px inherit;letter-spacing:.06em;text-transform:uppercase;opacity:.6}.acc-menu .btn{width:100%;text-align:left;justify-content:flex-start;padding:12px 14px;font-size:15px}
     .staff-only{display:none !important}body.is-staff .staff-only{display:inline-flex !important}
     .acc-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--sign-red,#d32);color:#fff;font:700 11px/18px inherit;text-align:center}
@@ -202,6 +202,8 @@
   const histList = hist => hist.length ? '<ol class="acc-hist">' + hist.slice(0, 20).map(r => `<li><b>${esc(r.author_name || '—')}</b>, ${new Date(r.created_at).toLocaleString('bg-BG')}: ${esc(corrText(r))}${r.note ? ' – ' + esc(r.note) : ''}</li>`).join('') + '</ol>' : '<p class="small muted">Още няма корекции.</p>';
 
   function drawFix() {
+    if (A.draft && A.draft.item !== A.kind + ':' + A.item) A.draft = null;
+    if (A.pendingFix) return drawFixConfirm();
     const W = window.WORKSHEETS || [];
     let body = '';
     if (A.kind === 'worksheet') {
@@ -209,7 +211,8 @@
       body = `<p class="acc-task">🚦 <b>${esc(w ? 'Кръстовище ' + w.id : (window.PriorityTrainer?.currentTitle?.() || itemName('worksheet', A.item)))}</b></p>`;
       if (!w) body += '<p class="small">Тази ситуация не е от листовете на курса – тук може само сигнал към администратора.</p>';
       else body += `<p class="small">Сега верният ред е: <b class="mono">${esc(w.key || '—')}</b>${w._origKey && w._origKey !== w.key ? `<br>Оригинал от листа: <span class="mono">${esc(w._origKey)}</span>` : ''}</p>
-        <label>Верният ред (групи с „…“, коли със запетая)<input id="acc-key" value="${esc(w.key || '')}" placeholder="6 … 5 … 1,2 … 3"></label>`;
+        <label>Верният ред (групи с „…“, коли със запетая)<input id="acc-key" value="${esc(A.draft?.key ?? w.key ?? '')}" placeholder="6 / 5 / 1 2 / 3" autocapitalize="none"></label>
+        <p class="small muted">Групите дели с „…“, „/“ или нов ред; колите в група – със запетая или интервал. Пример: <span class="mono">4 10 9 / 5 11 / 2 7 1 6 / 3 8</span></p>`;
     } else {
       const q = currentQuestion();
       body = `<p class="acc-task">📝 <b>Въпрос № ${esc(A.item)}</b></p>`;
@@ -217,13 +220,13 @@
       else if (!q) body += '<p class="small">Този въпрос не е намерен. Затвори и натисни „✎ Поправи“ до въпроса.</p>';
       else body += `${thumb(q.image, 'Илюстрация към въпроса')}<p><b>${esc(q.q)}</b></p>
         <p class="small">Отметни <b>верните</b> отговори:</p>
-        <div class="acc-form">${q.options.map((o, i) => `<label class="acc-opt"><input type="checkbox" name="acc-correct" value="${i}" ${q.correct.includes(i) ? 'checked' : ''}> <span>${esc(o)}${(q._origCorrect || []).includes(i) ? ' <span class="small muted">(верен по ИААА)</span>' : ''}${i >= q._origOptions.length ? ' <span class="small muted">(добавен от учител)</span>' : ''}</span></label>`).join('')}</div>
-        <label>Верният отговор липсва? Напиши го тук (по желание)<input id="acc-added" maxlength="300" placeholder="текст на верния отговор"></label>`;
+        <div class="acc-form">${q.options.map((o, i) => `<label class="acc-opt"><input type="checkbox" name="acc-correct" value="${i}" ${(A.draft?.correct ?? q.correct).includes(i) ? 'checked' : ''}> <span>${esc(o)}${(q._origCorrect || []).includes(i) ? ' <span class="small muted">(верен по ИААА)</span>' : ''}${i >= q._origOptions.length ? ' <span class="small muted">(добавен от учител)</span>' : ''}</span></label>`).join('')}</div>
+        <label>Верният отговор липсва? Напиши го тук (по желание)<input id="acc-added" maxlength="300" placeholder="текст на верния отговор" value="${esc(A.draft?.added || '')}"></label>`;
     }
     const hist = historyFor(A.kind, A.kind === 'worksheet' ? A.item : String(A.item).replace(/\D/g, ''));
     dlg.innerHTML = `<h3>✎ Поправи отговора</h3><p class="small muted">Знаеш верния отговор – поправи го (важи веднага за всички). Не си сигурен – изпрати само сигнал към администратора.</p>${msg()}
       <form class="acc-form" data-acc-form="fix">${body}
-        <label>Обяснение защо това е верният отговор (виждат го курсистите)<textarea id="acc-note" rows="3" maxlength="1500" required placeholder="напр. 3 е на пътя без предимство, затова пропуска 5 (чл. 50, ал. 1 ЗДвП)"></textarea></label>
+        <label>Обяснение защо това е верният отговор (виждат го курсистите)<textarea id="acc-note" rows="3" maxlength="1500" required placeholder="напр. 3 е на пътя без предимство, затова пропуска 5 (чл. 50, ал. 1 ЗДвП)">${esc(A.draft?.note || '')}</textarea></label>
         <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Поправи – важи веднага за всички</button>
         <div class="acc-row"><button class="btn ghost" type="button" data-acc="only-report">Не знам верния – само сигнал</button>${hist.length ? '<button class="btn ghost" type="button" data-acc="revert">Върни оригинала</button>' : ''}</div>
       </form>
@@ -232,45 +235,77 @@
     if (A.kind === 'question' && !A.questions) loadQuestions().then(draw).catch(() => say('Въпросите не се заредиха.'));
   }
 
-  async function saveFix(revert) {
-    const note = ($('#acc-note')?.value || '').trim();
-    if (!note) return say('Напиши обяснение.');
-    let id, value;
+  // Групи от текст: „…“, „...“, „/“ или нов ред делят групите; запетая или интервал – колите.
+  const parseKey = t => String(t).split(/…|\.\.\.|\/|\n/).map(g => g.split(/[\s,;]+/).map(n => n.trim()).filter(Boolean)).filter(g => g.length);
+  function readDraft() {
+    A.draft = { item: A.kind + ':' + A.item, key: $('#acc-key')?.value, note: $('#acc-note')?.value || '', added: $('#acc-added')?.value || '' };
+    const checks = [...dlg.querySelectorAll('[name="acc-correct"]')]; if (checks.length) A.draft.correct = checks.filter(x => x.checked).map(x => +x.value);
+  }
+  // Първо проверка и преглед; записът е едва след „Потвърди“.
+  function saveFix(revert) {
+    readDraft();
+    const note = A.draft.note.trim();
+    if (!note) return say('Напиши обяснение – курсистите го виждат до новия отговор.');
+    let id, value, preview = '', warn = [];
     if (A.kind === 'worksheet') {
       id = String(A.item);
       const w = (window.WORKSHEETS || []).find(x => String(x.id) === id);
       if (!w) return sendReport(note);
-      if (!revert) {
-        const groups = window.PRCorrections.keyGroups(($('#acc-key')?.value || '').trim());
+      if (revert) preview = 'Връщаш оригиналния ред от листа: <b class="mono">' + esc(w._origKey || '—') + '</b>';
+      else {
+        const groups = parseKey((A.draft.key || '').trim());
         const names = new Set((w.cars || []).map(c => c.n).concat((w.walkers || []).map(c => c.n)));
         const flat = groups.flat();
         if (!flat.length) return say('Напиши верния ред.');
-        const bad = flat.filter(n => w.cars && !names.has(n));
-        if (bad.length) return say('В задачата няма участник ' + bad.join(', ') + '.');
-        if (new Set(flat).size !== flat.length) return say('Има повторен участник.');
+        const bad = flat.filter(n => !names.has(n));
+        if (bad.length) return say('В задачата няма участник ' + bad.join(', ') + '. Участниците са: ' + [...names].join(', ') + '.');
+        if (new Set(flat).size !== flat.length) return say('Има повторен участник: ' + flat.filter((n, i) => flat.indexOf(n) !== i).join(', ') + '.');
+        const before = parseKey(w.key || '').flat(), missing = before.filter(n => !flat.includes(n));
+        if (missing.length) warn.push('В новия ред липсват ' + missing.join(', ') + ', а в сегашния ги има. Ако тези коли не тръгват (напр. червено), остави ги така; иначе ги добави.');
+        const check = window.PriorityRules?.validate?.(w, groups);
+        if (check && check.assessable && !check.ok) warn.push('Правилата на тренажора дават друг ред: ' + check.reference.map(g => g.join(', ')).join(' … ') + '. Провери още веднъж.');
         value = { key: groups.map(g => g.join(',')).join(' … ') };
+        preview = 'Нов верен ред: <b class="mono">' + esc(value.key) + '</b><br><span class="small muted">Сега: ' + esc(w.key || '—') + '</span>';
       }
     } else {
       const q = currentQuestion(); if (!q) return say('Избери въпрос.');
       id = String(q.id);
-      if (!revert) {
-        const correct = [...dlg.querySelectorAll('[name="acc-correct"]:checked')].map(x => +x.value);
-        const added = q.options.slice(q._origOptions.length), extra = ($('#acc-added')?.value || '').trim();
+      if (revert) preview = 'Връщаш верния отговор по ИААА.';
+      else {
+        const correct = (A.draft.correct || []).slice();
+        const added = q.options.slice(q._origOptions.length), extra = (A.draft.added || '').trim();
         if (extra) { correct.push(q.options.length); added.push(extra); }
         if (!correct.length) return say('Отметни верния отговор или го напиши.');
         value = added.length ? { correct, added } : { correct };
+        const opts = q.options.concat(extra ? [extra] : []);
+        preview = 'Верни отговори:<ul>' + correct.map(i => '<li>' + esc(opts[i]) + '</li>').join('') + '</ul>';
       }
     }
+    A.pendingFix = { revert, id, value, note, preview, warn }; A.msg = ''; draw();
+  }
+  function drawFixConfirm() {
+    const f = A.pendingFix;
+    dlg.innerHTML = `<h3>Потвърди поправката</h3>${msg()}
+      <p class="acc-task"><b>${esc(itemName(A.kind, f.id))}</b></p><p>${f.preview}</p>
+      <p class="small">Обяснение за курсистите: ${esc(f.note)}</p>
+      ${f.warn.map(t => `<p class="acc-msg">⚠ ${esc(t)}</p>`).join('')}
+      <p class="small"><b>Важи веднага за всички курсисти.</b> Старият отговор остава в историята и може да се върне.</p>
+      <div class="actions"><button class="btn ghost" data-acc="fix-edit">← Промени</button><button class="btn primary" data-acc="fix-confirm" ${A.busy ? 'disabled' : ''}>Потвърди и запиши</button></div>`;
+  }
+  async function commitFix() {
+    const f = A.pendingFix; if (!f) return;
     A.busy = true; draw();
-    const { error } = await sb.from('corrections').insert({ kind: A.kind, item_id: id, value: revert ? null : value, note, author_name: A.profile.display_name || A.user.email });
+    const { error } = await sb.from('corrections').insert({ kind: A.kind, item_id: f.id, value: f.revert ? null : f.value, note: f.note, author_name: A.profile.display_name || A.user.email });
     A.busy = false;
-    if (error) return say('Корекцията не се записа: ' + error.message);
+    if (error) { A.pendingFix = null; return say('Корекцията не се записа: ' + error.message); }
+    A.pendingFix = null; A.draft = null;
     await refreshCorrections(false);
-    if (A.fromReport) { await sb.from('reports').update({ status: 'fixed', answer: 'Коригирано: ' + note, resolved_by: A.profile.display_name || A.user.email, resolved_at: new Date().toISOString() }).eq('id', A.fromReport); A.fromReport = null; await loadNotices(); }
+    if (A.fromReport) { await sb.from('reports').update({ status: 'fixed', answer: 'Коригирано: ' + f.note, resolved_by: A.profile.display_name || A.user.email, resolved_at: new Date().toISOString() }).eq('id', A.fromReport); A.fromReport = null; await loadNotices(); }
     // Прилагаме веднага: въпросите се преизчисляват на място, кръстовищата – с презареждане на задачата.
     if (A.kind === 'question') { A.questions = null; window.PRQuiz?.reapply?.(); await loadQuestions(); say('Поправено ✓ Курсистите виждат новия верен отговор и обяснението.', true); }
-    else { sessionStorage.setItem('pr-after-fix', 'Поправено ✓ Курсистите виждат новия ред и обяснението.'); location.hash = 'k=' + id; location.reload(); }
+    else { sessionStorage.setItem('pr-after-fix', 'Поправено ✓ Курсистите виждат новия ред и обяснението.'); location.hash = 'k=' + f.id; location.reload(); }
   }
+
 
   async function sendReport(note) {
     note = (note || $('#acc-note')?.value || '').trim();
@@ -549,13 +584,25 @@
 
   /* ---- Роли (само администратор) ---- */
   async function drawRoles() {
-    dlg.innerHTML = `<h3>Роли</h3>${msg()}<p class="small muted">Зареждам…</p>`;
-    const { data, error } = await sb.from('profiles').select('id,display_name,role,created_at').order('created_at');
+    if (A.pendingRole) {
+      const r = A.pendingRole;
+      dlg.innerHTML = `<h3>Смяна на роля</h3>${msg()}<p>Смени ролята на <b>${esc(r.label)}</b> от <b>${ROLE[r.from]}</b> на <b>${ROLE[r.to]}</b>?</p>
+        <p class="small">${r.to === 'student' ? 'Губи достъпа до поправките, известията и напредъка на курсистите.' : r.to === 'admin' ? 'Ще може да сменя роли и да вижда всичко.' : 'Ще може да поправя отговори за всички и да вижда напредъка на курсистите.'}</p>
+        <div class="actions"><button class="btn ghost" data-acc="role-cancel">Отказ</button><button class="btn primary" data-acc="role-confirm" ${A.busy ? 'disabled' : ''}>Да, смени</button></div>`;
+      return;
+    }
+    dlg.innerHTML = `<h3>👥 Роли</h3>${msg()}<p class="small muted">Зареждам…</p>`;
+    let { data, error } = await sb.from('profiles').select('id,display_name,role,created_at,contact_email').order('created_at');
+    if (error) ({ data, error } = await sb.from('profiles').select('id,display_name,role,created_at').order('created_at'));
     if (error) return say('Не се заредиха: ' + error.message);
-    dlg.innerHTML = `<h3>Роли</h3>${msg()}<p class="small">Учителите могат да коригират отговори. Само администратор сменя роли.</p>
-      <div class="acc-users">${data.map(u => `<div><span>${esc(u.display_name || '—')}</span><select data-acc-role="${u.id}" ${u.id === A.user.id ? 'disabled' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}</div>
+    if (A.view !== 'roles' || A.pendingRole) return;
+    A.roleRows = data;
+    dlg.innerHTML = `<h3>👥 Роли</h3>${msg()}<p class="small">Учителите поправят отговори и виждат напредъка. Само администратор сменя роли. Всяка смяна се потвърждава.</p>
+      <div class="acc-users">${data.map(u => `<div class="acc-user"><span><b>${esc(u.display_name || '(без име)')}</b>${u.id === A.user.id ? ' <span class="acc-pill">ти</span>' : ''}<small>${[u.contact_email ? esc(u.contact_email) : '', u.created_at && !isNaN(new Date(u.created_at)) ? 'от ' + new Date(u.created_at).toLocaleDateString('bg-BG') : ''].filter(Boolean).join(' · ')}</small></span>
+        <select data-acc-role="${u.id}" aria-label="Роля на ${esc(u.display_name || 'потребителя')}" ${u.id === A.user.id ? 'disabled title="Собствената си роля не можеш да смениш"' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}</div>
       <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
   }
+
 
   /* ---------- синхронизация на прогреса ---------- */
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
@@ -629,7 +676,7 @@
   }
 
   /* ---------- събития ---------- */
-  btn.addEventListener('click', () => { A.msg = ''; A.view = 'main'; draw(); dlg.showModal(); });
+  btn.addEventListener('click', () => { A.msg = ''; A.view = 'main'; A.pendingFix = null; A.pendingRole = null; draw(); dlg.showModal(); });
   dlg.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-acc]'); if (!b) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -639,8 +686,8 @@
     if (a === 'to-login') { A.view = 'main'; return draw(); }
     if (a === 'to-reset') { A.view = 'reset'; return draw(); }
     if (a === 'to-staff') { A.view = 'staff'; return draw(); }
-    if (a === 'roles') { A.view = 'roles'; return draw(); }
-    if (a === 'new-report') { const cur = window.PRQuiz?.current?.(); A.view = 'fix'; if (cur && cur.q) { A.kind = 'question'; A.item = String(cur.q.id); } else { A.kind = 'worksheet'; A.item = String(window.PriorityTrainer?.currentId?.() || '1'); } return draw(); }
+    if (a === 'roles') { A.view = 'roles'; A.pendingRole = null; return draw(); }
+    if (a === 'new-report') { const cur = window.PRQuiz?.current?.(); A.view = 'fix'; A.pendingFix = null; if (cur && cur.q) { A.kind = 'question'; A.item = String(cur.q.id); } else { A.kind = 'worksheet'; A.item = String(window.PriorityTrainer?.currentId?.() || '1'); } return draw(); }
     if (a === 'only-report') return sendReport();
     if (a === 'reply') return sendReply(+b.dataset.id);
     if (a === 'corr-seen') return markCorrSeen();
@@ -654,12 +701,20 @@
     if (a === 'contact') { A.view = 'contact'; return draw(); }
     if (a === 'refresh-students') { A.students = null; return draw(); }
     if (a === 'resolve-fixed' || a === 'resolve-rejected') return resolveReport(+b.dataset.id, a === 'resolve-fixed' ? 'fixed' : 'rejected');
-    if (a === 'goto-fix') { const r = A.reports.find(x => x.id === +b.dataset.id); A.view = 'fix'; A.kind = r.kind; A.item = r.item_id; A.fromReport = r.id; A.questions = null; return draw(); }
+    if (a === 'goto-fix') { const r = A.reports.find(x => x.id === +b.dataset.id); A.view = 'fix'; A.pendingFix = null; A.kind = r.kind; A.item = r.item_id; A.fromReport = r.id; A.questions = null; return draw(); }
     if (a === 'back') { A.view = A.view === 'fix' && A.fromReport ? 'inbox' : 'main'; A.fromReport = null; return draw(); }
     if (a === 'inbox-refresh') { await loadNotices(); return draw(); }
     if (a === 'kind-worksheet') { A.kind = 'worksheet'; A.item = '1'; return draw(); }
     if (a === 'kind-question') { A.kind = 'question'; A.item = ''; return draw(); }
     if (a === 'revert') return saveFix(true);
+    if (a === 'role-cancel') { A.pendingRole = null; return draw(); }
+    if (a === 'role-confirm') {
+      const r = A.pendingRole; A.busy = true; draw();
+      const { error } = await sb.rpc('set_role', { target: r.id, new_role: r.to }); A.busy = false; A.pendingRole = null;
+      return say(error ? 'Ролята не се смени: ' + error.message : 'Ролята на ' + r.label + ' е сменена на ' + ROLE[r.to] + '.', !error);
+    }
+    if (a === 'fix-edit') { A.pendingFix = null; return draw(); }
+    if (a === 'fix-confirm') return commitFix();
     if (a === 'logout') {
       await pushProgress(); await sb.auth.signOut();
       if (!isStaffLogin(A.user)) KEYS.forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('pr-sync-reloaded');
@@ -670,8 +725,9 @@
     const t = ev.target;
     if (t.id === 'acc-item' && A.kind === 'worksheet') { A.item = t.value; return draw(); }
     if (t.dataset.accRole) {
-      const { error } = await sb.rpc('set_role', { target: t.dataset.accRole, new_role: t.value });
-      say(error ? 'Ролята не се смени: ' + error.message : 'Ролята е сменена.', !error);
+      // Не сменяме веднага: първо въпрос „Сигурен ли си?“.
+      const u = (A.roleRows || []).find(x => x.id === t.dataset.accRole); if (!u) return;
+      A.pendingRole = { id: u.id, label: u.display_name || u.contact_email || '(без име)', from: u.role, to: t.value }; A.msg = ''; return draw();
     }
   });
   dlg.addEventListener('input', ev => { if (ev.target.id === 'acc-item' && A.kind === 'question') { A.item = ev.target.value; clearTimeout(A.t); A.t = setTimeout(() => { const pos = ev.target.selectionStart; draw(); const el = $('#acc-item'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }, 400); } });
@@ -732,7 +788,7 @@
     const b = ev.target.closest('[data-report]'); if (!b || !isStaff()) return;
     ev.preventDefault(); ev.stopPropagation();
     const [kind, item] = b.dataset.report.split(':');
-    A.msg = ''; A.view = 'fix'; A.kind = kind; A.item = item; A.questions = null; draw(); dlg.showModal();
+    A.msg = ''; A.view = 'fix'; A.pendingFix = null; A.kind = kind; A.item = item; A.questions = null; draw(); dlg.showModal();
   }, true);
 
   /* ---------- линкове към задача: #q=5159 (въпрос) или #k=13 (кръстовище) ---------- */
