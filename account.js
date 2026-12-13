@@ -521,7 +521,7 @@
   const mmss = ms => { const t = Math.round(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
   function summarize(row) {
-    const d = row.data || {}, g = d[KEYS[0]] || {}, q0 = d[KEYS[1]] || {}, exams = Array.isArray(q0._exams) ? q0._exams : [], q = Object.fromEntries(Object.entries(q0).filter(([b]) => b[0] !== '_'));
+    const d = row.data || {}, g = d[KEYS[0]] || {}, q0 = d[KEYS[1]] || {}, exams = Array.isArray(q0._exams) ? q0._exams : Object.values(q0._exams || {}), q = Object.fromEntries(Object.entries(q0).filter(([b]) => b[0] !== '_'));
     const hist = (g.history || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const timed = hist.filter(h => h.decideMs > 0).map(h => h.decideMs);
     const k = Math.min(5, Math.floor(timed.length / 2));
@@ -553,7 +553,7 @@
       <h4>📝 Тестове</h4>
       ${Object.keys(s.banks).length ? `<table class="acc-tbl"><tr><th>Раздел</th><th class="n">въпроси</th><th class="n">верни сега</th><th class="n">опити</th></tr>${Object.entries(s.banks).map(([b, v]) => `<tr><td>${BANK[b] || esc(b)}</td><td class="n">${v.done}</td><td class="n">${v.ok} (${v.done ? Math.round(v.ok / v.done * 100) : 0}%)</td><td class="n">${v.attempts}</td></tr>`).join('')}</table>` : '<p class="small muted">Още не е решавал тестове.</p>'}
       <h4>⏱ Пробни изпити</h4>
-      ${s.exams.length ? `<table class="acc-tbl"><tr><th>Дата</th><th>Раздел</th><th class="n">верни</th><th class="n">време</th><th>резултат</th></tr>${s.exams.slice(-10).reverse().map(e => `<tr><td>${new Date(e.date).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${BANK[e.bank] || esc(e.bank)}</td><td class="n">${e.ok}/${e.n}</td><td class="n">${mmss(e.ms)}</td><td>${e.pass ? '<span class="acc-good">✓ издържан</span>' : '<span class="acc-bad">✕ неиздържан</span>'}</td></tr>`).join('')}</table>` : '<p class="small muted">Още няма пробни изпити.</p>'}
+      ${s.exams.length ? `<div class="acc-scroll"><table class="acc-tbl"><tr><th>Дата</th><th>Раздел</th><th class="n">верни</th><th class="n">време</th><th>резултат</th></tr>${s.exams.slice(-10).reverse().map(e => `<tr><td>${new Date(e.date).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${BANK[e.bank] || esc(e.bank)}</td><td class="n">${e.ok}/${e.n}</td><td class="n">${mmss(e.ms)}</td><td>${e.pass ? '<span class="acc-good">✓ издържан</span>' : '<span class="acc-bad">✕ неиздържан</span>'}</td></tr>`).join('')}</table></div>` : '<p class="small muted">Още няма пробни изпити.</p>'}
       <h4>🚦 По кръстовища</h4>
       ${rows ? `<div class="acc-scroll"><table class="acc-tbl"><tr><th>Кръстовище</th><th class="n">пъти</th><th class="n">първо</th><th class="n">последно</th><th class="n">най-бързо</th><th class="n">грешки</th></tr>${rows}</table></div>` : '<p class="small muted">Още не е решавал кръстовища.</p>'}
       ${recent ? `<details><summary class="small">Последни 10 опита</summary><ol class="acc-hist">${recent}</ol></details>` : ''}
@@ -564,7 +564,7 @@
     return `<details class="acc-stu" ${A.student === u.id ? 'open' : ''} data-stu="${u.id}"><summary>
         <span class="acc-rank">${i + 1}</span>
         <span class="acc-who"><b>${esc(u.display_name || '—')}</b><small>последно: ${ago(s.lastActive)} · ${u.act} решени за 14 дни</small></span>
-        <span class="acc-chips"><span title="Решени кръстовища">🚦 ${s.hist.length}</span><span title="Средно време за решение">⏱ ${s.timed.length ? mmss(s.avgT) : '—'}</span>${s.exams.length ? `<span title="Издържани пробни изпити">⏱ ${s.exams.filter(e => e.pass).length}/${s.exams.length}</span>` : ''}<span title="Решени тестови въпроси (верни)">📝 ${qt.done}${qt.done ? ' · ' + Math.round(qt.ok / qt.done * 100) + '%' : ''}</span></span>
+        <span class="acc-chips"><span title="Решени кръстовища">🚦 ${s.hist.length}</span><span title="Средно време за решение">⏱ ${s.timed.length ? mmss(s.avgT) : '—'}</span>${s.exams.length ? `<span title="Издържани пробни изпити">🎓 ${s.exams.filter(e => e.pass).length}/${s.exams.length}</span>` : ''}<span title="Решени тестови въпроси (верни)">📝 ${qt.done}${qt.done ? ' · ' + Math.round(qt.ok / qt.done * 100) + '%' : ''}</span></span>
         <span class="acc-trend">${trend(s)}</span>
       </summary>${studentDetail(u)}</details>`;
   }
@@ -624,7 +624,12 @@
   function mergeQuiz(a, b) {
     if (!a) return b; if (!b) return a;
     const out = {};
+    // Пробните изпити са списък: обединяваме по дата и раздел, пазим последните 50.
+    const ex = [].concat(Array.isArray(a._exams) ? a._exams : Object.values(a._exams || {}), Array.isArray(b._exams) ? b._exams : Object.values(b._exams || {})), seen = new Set();
+    const exams = ex.filter(e => e && e.date && !seen.has(e.date + '|' + e.bank) && seen.add(e.date + '|' + e.bank)).sort((x, y) => String(x.date).localeCompare(String(y.date))).slice(-50);
+    if (exams.length) out._exams = exams;
     for (const bank of new Set(Object.keys(a).concat(Object.keys(b)))) {
+      if (bank === '_exams') continue;
       out[bank] = Object.assign({}, b[bank]);
       for (const [id, r] of Object.entries(a[bank] || {})) {
         const o = out[bank][id];

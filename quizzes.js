@@ -34,7 +34,7 @@
    const right=e.ok.filter(Boolean).length,{n,need}=examSpec(s);e.pass=right>=need;
    const h=saved[s.key]||(saved[s.key]={}),now=new Date().toISOString();
    e.qs.forEach((q,i)=>{const old=h[q.id]||{attempts:0,correct:0};h[q.id]={attempts:old.attempts+1,correct:old.correct+(e.ok[i]?1:0),last:e.ok[i],date:now};});
-   const list=Array.isArray(saved._exams)?saved._exams:[];list.push({bank:s.key,date:now,n,ok:right,need,pass:e.pass,ms:e.ms});saved._exams=list.slice(-50);persist();draw(s);}
+   const list=examList();list.push({bank:s.key,date:now,n,ok:right,need,pass:e.pass,ms:e.ms});saved._exams=list.slice(-50);persist();draw(s);}
  setInterval(()=>{Object.values(states).forEach(s=>{const e=s.exam;if(!e||!e.run)return;const left=e.end-Date.now();if(left<=0)return finishExam(s);
    const t=s.section.querySelector('.quiz-timer');if(t){t.textContent='⏱ '+mmss(left);t.classList.toggle('low',left<60000);}});},500);
  function examClick(s,b){const e=s.exam;if(!e){if(b.dataset.quiz==='exam'){s.exam={intro:true};draw(s);return true;}return false;}
@@ -69,7 +69,8 @@
      h+='<p class="small">Докосни въпрос, за да видиш верния отговор:</p><div class="quiz-exam-grid result">'+e.qs.map((x,i)=>'<button data-exam="review" data-i="'+i+'" class="'+(e.ok[i]?'ok':'bad')+'" aria-label="Въпрос '+(i+1)+(e.ok[i]?' верен':' грешен')+'">'+(i+1)+'<small>'+(e.ok[i]?'✓':'✕')+'</small></button>').join('')+'</div>';
      h+='<div class="quiz-footer quiz-exam-nav"><button class="btn ghost" data-exam="close">Към упражненията</button>'+(right<e.qs.length?'<button class="btn ghost" data-exam="wrong">Упражнявай грешните</button>':'')+'<button class="btn primary" data-exam="again">Нов изпит</button></div>';}
    s.section.innerHTML=h;}
- function examStats(key){const l=(saved._exams||[]).filter(e=>e.bank===key);if(!l.length)return '';return '<p>Пробни изпити: <b>'+l.filter(e=>e.pass).length+'/'+l.length+'</b> издържани · последен: '+l[l.length-1].ok+'/'+l[l.length-1].n+'</p>';}
+ const examList=()=>Array.isArray(saved._exams)?saved._exams:Object.values(saved._exams||{});
+ function examStats(key){const l=examList().filter(e=>e.bank===key);if(!l.length)return '';return '<p>Пробни изпити: <b>'+l.filter(e=>e.pass).length+'/'+l.length+'</b> издържани · последен: '+l[l.length-1].ok+'/'+l[l.length-1].n+'</p>';}
  function reset(s){s.selected=new Set();s.checked=false;draw(s);}
  function paintChoices(s){s.section.querySelectorAll('[data-answer]').forEach(b=>{const on=s.selected.has(+b.dataset.answer);b.setAttribute('aria-pressed',String(on));b.classList.toggle('selected',on);b.querySelector('b').textContent=on?'●':'○';});const check=s.section.querySelector('[data-quiz="check"]');if(check)check.disabled=!s.selected.size||!s.mediaReady;}
  function bindMedia(s,q){
