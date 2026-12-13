@@ -521,7 +521,7 @@
   const mmss = ms => { const t = Math.round(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
   function summarize(row) {
-    const d = row.data || {}, g = d[KEYS[0]] || {}, q = d[KEYS[1]] || {};
+    const d = row.data || {}, g = d[KEYS[0]] || {}, q0 = d[KEYS[1]] || {}, exams = Array.isArray(q0._exams) ? q0._exams : [], q = Object.fromEntries(Object.entries(q0).filter(([b]) => b[0] !== '_'));
     const hist = (g.history || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const timed = hist.filter(h => h.decideMs > 0).map(h => h.decideMs);
     const k = Math.min(5, Math.floor(timed.length / 2));
@@ -532,7 +532,7 @@
     hist.forEach(h => { const p = per[h.id] || (per[h.id] = { title: h.title || ('Кръстовище ' + h.id), times: [], tries: 0, errors: 0 }); p.tries++; p.errors += h.errors || 0; if (h.decideMs > 0) p.times.push(h.decideMs); });
     const dates = hist.map(h => h.date).concat(...Object.values(q).map(items => Object.values(items || {}).map(x => x.date))).filter(Boolean).sort();
     const quizDates = [].concat(...Object.values(q).map(items => Object.values(items || {}).map(x => x.date))).filter(Boolean);
-    return { quizDates, hist, timed, first, last, k, banks, per, unique: Object.keys(per).length, avgT: avg(timed), best: timed.length ? Math.min(...timed) : 0, lastActive: dates[dates.length - 1] || row.updated_at };
+    return { exams, quizDates, hist, timed, first, last, k, banks, per, unique: Object.keys(per).length, avgT: avg(timed), best: timed.length ? Math.min(...timed) : 0, lastActive: dates[dates.length - 1] || row.updated_at };
   }
   const BANK = { categories: 'Изпит: категории', priority: 'Изпит: предимство', 'priority-questions': 'Изпит: предимство', 'category-questions': 'Категории' };
   const trend = s => !s.k ? '<span class="muted">малко данни</span>' : s.last < s.first ? `<span class="acc-good">▼ ${mmss(s.first - s.last)} по-бързо</span>` : s.last > s.first ? `<span class="acc-bad">▲ ${mmss(s.last - s.first)} по-бавно</span>` : 'без промяна';
@@ -552,6 +552,8 @@
       <p class="small">Тенденция: ${trend(s)}${s.k ? ` (първите ${s.k}: ${mmss(s.first)} → последните ${s.k}: ${mmss(s.last)})` : ''}</p>
       <h4>📝 Тестове</h4>
       ${Object.keys(s.banks).length ? `<table class="acc-tbl"><tr><th>Раздел</th><th class="n">въпроси</th><th class="n">верни сега</th><th class="n">опити</th></tr>${Object.entries(s.banks).map(([b, v]) => `<tr><td>${BANK[b] || esc(b)}</td><td class="n">${v.done}</td><td class="n">${v.ok} (${v.done ? Math.round(v.ok / v.done * 100) : 0}%)</td><td class="n">${v.attempts}</td></tr>`).join('')}</table>` : '<p class="small muted">Още не е решавал тестове.</p>'}
+      <h4>⏱ Пробни изпити</h4>
+      ${s.exams.length ? `<table class="acc-tbl"><tr><th>Дата</th><th>Раздел</th><th class="n">верни</th><th class="n">време</th><th>резултат</th></tr>${s.exams.slice(-10).reverse().map(e => `<tr><td>${new Date(e.date).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${BANK[e.bank] || esc(e.bank)}</td><td class="n">${e.ok}/${e.n}</td><td class="n">${mmss(e.ms)}</td><td>${e.pass ? '<span class="acc-good">✓ издържан</span>' : '<span class="acc-bad">✕ неиздържан</span>'}</td></tr>`).join('')}</table>` : '<p class="small muted">Още няма пробни изпити.</p>'}
       <h4>🚦 По кръстовища</h4>
       ${rows ? `<div class="acc-scroll"><table class="acc-tbl"><tr><th>Кръстовище</th><th class="n">пъти</th><th class="n">първо</th><th class="n">последно</th><th class="n">най-бързо</th><th class="n">грешки</th></tr>${rows}</table></div>` : '<p class="small muted">Още не е решавал кръстовища.</p>'}
       ${recent ? `<details><summary class="small">Последни 10 опита</summary><ol class="acc-hist">${recent}</ol></details>` : ''}
@@ -562,7 +564,7 @@
     return `<details class="acc-stu" ${A.student === u.id ? 'open' : ''} data-stu="${u.id}"><summary>
         <span class="acc-rank">${i + 1}</span>
         <span class="acc-who"><b>${esc(u.display_name || '—')}</b><small>последно: ${ago(s.lastActive)} · ${u.act} решени за 14 дни</small></span>
-        <span class="acc-chips"><span title="Решени кръстовища">🚦 ${s.hist.length}</span><span title="Средно време за решение">⏱ ${s.timed.length ? mmss(s.avgT) : '—'}</span><span title="Решени тестови въпроси (верни)">📝 ${qt.done}${qt.done ? ' · ' + Math.round(qt.ok / qt.done * 100) + '%' : ''}</span></span>
+        <span class="acc-chips"><span title="Решени кръстовища">🚦 ${s.hist.length}</span><span title="Средно време за решение">⏱ ${s.timed.length ? mmss(s.avgT) : '—'}</span>${s.exams.length ? `<span title="Издържани пробни изпити">⏱ ${s.exams.filter(e => e.pass).length}/${s.exams.length}</span>` : ''}<span title="Решени тестови въпроси (верни)">📝 ${qt.done}${qt.done ? ' · ' + Math.round(qt.ok / qt.done * 100) + '%' : ''}</span></span>
         <span class="acc-trend">${trend(s)}</span>
       </summary>${studentDetail(u)}</details>`;
   }

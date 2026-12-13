@@ -290,7 +290,7 @@ details.why summary{font-weight:700;cursor:pointer}
   root.WORKSHEETS = W_;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="corrections.js?v=20261213g"></script>
+<script src="corrections.js?v=20261213h"></script>
 
 <script>/* SVG рисуване на кръстовище */
 (function (root) {
@@ -519,9 +519,9 @@ details.why summary{font-weight:700;cursor:pointer}
   root.Render = { render, GC, signSVG, lightSVG, plateSVG, geom, P, postedSign, signPos, quadrants, signRot };
 })(window);
 </script>
-<script src="geometry.js?v=20261213g"></script>
-<script src="rules.js?v=20261213g"></script>
-<script src="gen.js?v=20261213g"></script>
+<script src="geometry.js?v=20261213h"></script>
+<script src="rules.js?v=20261213h"></script>
+<script src="gen.js?v=20261213h"></script>
 <script>
 document.addEventListener('click',ev=>{const b=ev.target.closest('.tabbar [data-tab]');if(!b)return;document.querySelectorAll('.tabbar [data-tab]').forEach(x=>x.setAttribute('aria-current',x===b?'page':'false'));document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!=='v-'+b.dataset.tab);});
 </script>
@@ -646,7 +646,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
    <h4>Три стъпки</h4><ol class="pt-help-list"><li><b>Кръстовище</b> – избери вида и как се регулира.</li><li><b>Сигнализация</b> – някои знаци са скрити (<b>?</b>). Синьото число до тях е квадрантът: 1 горе вдясно, 2 горе вляво, 3 долу вляво, 4 долу вдясно.</li><li><b>Пускаме ППС</b> – подреди колите в групи: първо минава група 1, после група 2… Докосвай колите върху схемата или номерата долу.</li></ol>
    <p class="pt-note">Стъпките горе се натискат – можеш да се върнеш назад или да прескочиш напред. „Пропусни →“ отива направо на подреждането.</p>
    <h4>Бутоните</h4><ul class="pt-help-list"><li><b>‹ ›</b> – предишна / следваща задача. Името на задачата отваря списъка с всички задачи и „Случайна ситуация“.</li><li><b>💬 Питай учителя</b> – питаш за тази задача; отговорът идва в 👤 профила.</li><li><b>📖 Теория</b> – правилата за стъпката, на която си.</li><li><b>📊</b> – твоят напредък и времена.</li><li><b>▶ Пусни групата</b> – колите от групата тръгват, ако редът е безопасен.</li><li>При грешка: <span style="color:#16a34a">зелената линия</span> има предимство, <span style="color:#dc2626">червената пунктирна</span> трябва да пропусне, а <b style="color:#dc2626">!</b> е мястото, където се срещат.</li></ul>
-   <h4>Долу</h4><p>Кръстовища – този тренажор. Изпит: категории и Изпит: предимство – изпитните въпроси на ИААА.</p>
+   <h4>Долу</h4><p>Кръстовища – този тренажор. Изпит: категории и Изпит: предимство – изпитните въпроси на ИААА. Бутонът „⏱ Пробен изпит“ там дава 20 случайни въпроса за 18 минути с резултат накрая (за успех – 90%, както на изпита).</p>
    ${staff?`<h4>За учител и администратор</h4><ul class="pt-help-list"><li><b>✎ Поправи отговора</b> (под името на задачата) – променяш верния ред на тази задача или пишеш сигнал за грешка. Важи веднага за всички.</li><li><b>👤 → 🔔 Известия</b> – въпросите от курсистите (отговаряш там) и сигналите.</li><li><b>👤 → 📝 Забележки</b> – пишеш на администратора какво да се промени във функциите или изгледа.</li><li><b>👤 → 📊 Напредък на курсистите</b> и <b>📜 История на корекциите</b>.</li></ul>`:'<p class="pt-note">Учител или администратор? Влез от 👤 горе вдясно → „Вход за учител / администратор“.</p>'}
    <p class="pt-note">Схемите са учебни адаптации. Оценката е за зададените условия; нееднозначните задачи не се оценяват. <a href="https://www.mtc.government.bg/bg/category/162/zakon-za-dvizhenieto-po-ptishchata" target="_blank" rel="noopener">ЗДвП · официален източник</a></p>`);
  }
@@ -829,7 +829,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function openById(id){const i=bank.findIndex(x=>String(x.id)===String(id));if(i<0)return false;nav.click();reset(i);return true;}
  root.PriorityTrainer={bank,state:T,reset,draw,open:openById,currentId:()=>T.sc.id,currentTitle:()=>T.sc.title,snapshot:()=>{const svg=section.querySelector('#pt-scene svg');if(!svg)return '';const cs=getComputedStyle(document.body);return svg.outerHTML.replace(/var\((--[\w-]+)\)/g,(m,v)=>cs.getPropertyValue(v).trim()||'#888');}};
 })(typeof window==='undefined'?globalThis:window);
-</script><link rel="stylesheet" href="review.css?v=20261213g"><script src="theory.js?v=20261213g"></script><script src="explanations.js?v=20261213g"></script><script src="quizzes.js?v=20261213g"></script><script src="config.js?v=20261213g"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261213g"></script><script>
+</script><link rel="stylesheet" href="review.css?v=20261213h"><script src="theory.js?v=20261213h"></script><script src="explanations.js?v=20261213h"></script><script src="quizzes.js?v=20261213h"></script><script src="config.js?v=20261213h"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261213h"></script><script>
 /* Бутон „Назад“ на телефона: затваря отворения прозорец или връща към предишния раздел, вместо да излиза от приложението. */
 (()=>{if(!history.pushState)return;let skip=false;
  const tab=()=>document.querySelector('.tabbar [aria-current="page"]')?.dataset.tab||'priority';
