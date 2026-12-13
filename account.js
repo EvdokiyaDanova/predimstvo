@@ -596,8 +596,10 @@
       ret.hidden = false;
     }
     dlg.close();
-    if (kind === 'question') return window.PRQuiz?.open(id);
+    const push = () => setTimeout(() => { if (A.returnTo && !ret.hidden) try { history.pushState({ tab: document.querySelector('.tabbar [aria-current="page"]')?.dataset.tab, ret: 1 }, ''); } catch {} }, 80);
+    if (kind === 'question') { const r = await window.PRQuiz?.open(id); push(); return r; }
     if (!window.PriorityTrainer?.open(id)) alert('Тази ситуация не е от листовете на курса и не може да се отвори по номер.');
+    push();
   }
 
   /* ---- Напредък на курсистите (учител/администратор) ---- */
@@ -824,7 +826,9 @@
     if (A.parent === 'close') { A.parent = null; return false; }
     A.view = A.parent || 'main'; A.parent = null; A.fromReport = null; A.msg = ''; draw(); return true;
   }
-  window.PRAccount = { back: () => { const ok = goBack(); if (!ok && dlg.open) dlg.close(); return ok; } };
+  window.PRAccount = { back: () => { const ok = goBack(); if (!ok && dlg.open) dlg.close(); return ok; },
+    // „Назад“ след „Виж задачата“: връща към списъка, от който е отворена задачата.
+    returnBack: () => { if (ret.hidden || !A.returnTo) return false; ret.querySelector('[data-ret="go"]')?.click(); return true; } };
 
   /* ---------- събития ---------- */
   btn.addEventListener('click', () => { ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw(); dlg.showModal(); });

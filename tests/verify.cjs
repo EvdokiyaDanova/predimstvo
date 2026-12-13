@@ -27,6 +27,15 @@ test('no transitive relation may erase a direct cycle',()=>{const s=fixture([car
 test('ambiguous and same-lane starts fail closed',()=>{const s=fixture([car('A',0,2),car('B',0,2)]);assert(!R.validate(s,[['A','B']]).assessable);});
 test('extra pedestrian and cyclist cannot be passed first',()=>{for(const s of C.extras().filter(s=>s.walkers)){const w=s.walkers[0].n;assert(!R.validate(s,[['1']],{complete:false}).ok);assert(R.validate(s,[[w]],{complete:false}).ok);assert(R.validate(s,[['1']],{complete:false,departed:new Set([w])}).ok);assert(R.validate(s,[[w],['1']]).ok);assert(!R.validate(s,[['1'],[w]]).ok);}});
 test('off-left-lane U-turn needs its explicit road-width condition',()=>{const s=JSON.parse(JSON.stringify(ctx.WORKSHEETS.find(s=>s.id===13)));assert(R.analyze(s).assessable);delete s.uturnRoomException;assert(!R.analyze(s).assessable);});
+test('a teacher key correction accepts equivalent orders, not only its literal grouping',()=>{
+ // 1 и 3 нямат пресичащи се траектории: ключ „3 … 1“ от учител не бива да изисква 1 да чака 3.
+ const s=fixture([car('1',3,0),car('2',2,3),car('3',1,2)],{expected:[['3','2'],['1']],expectedLoose:true});
+ const strict={...s,expectedLoose:false};
+ assert(!ctx.Engine.conflict(s,s.cars[0],s.cars[2]));
+ assert(R.validate(s,[['3','2'],['1']]).ok);
+ assert(!R.validate(strict,[['3','1'],['2']]).ok);
+ assert.equal(R.validate(s,[['3','1'],['2']]).ok,!ctx.Engine.conflict(s,s.cars[0],s.cars[1]));
+});
 test('closed overhead lane stays closed despite green',()=>{const s=C.extras().find(s=>s.id==='lanes');assert(R.validate(s,[['1']]).ok);assert(!R.validate(s,[['1','2']]).ok);assert.equal(ctx.Engine.permission(s,s.cars[1]),'stop');});
 test('a supplied key cannot override red or an unsupported signal state',()=>{const arms=axes().map(a=>({...a,light:{main:'red'}})),s=fixture([car('A',1,3)],{control:'lights',arms,expected:[['A']]});assert(!R.validate(s,[['A']]).assessable);delete s.expected;arms[1].light.main='flash';assert(!R.validate(s,[]).assessable);});
 test('group order accepts slower safe variants and rejects duplicates',()=>{const s=fixture([car('A',0,2),car('B',1,3),car('C',2,0)],{rules:[['B','A']]});assert.equal(R.schedules(s).count,2);assert.equal(R.schedules(s).minGroups,2);assert(R.validate(s,[['A'],['B'],['C']]).ok);assert(!R.validate(s,[['A'],['B'],['C']]).efficient);assert(!R.validate(s,[['A'],['A','B','C']]).ok);assert(!R.validate(s,[['A'],['B']]).ok);assert(!R.validate(s,[['X']]).ok);assert(!R.validate(s,[['A']],{complete:false,departed:new Set(['A'])}).ok);});
@@ -40,6 +49,10 @@ test('T13 plates and traffic lights face the drivers of their own arm',()=>{cons
     const sg=V.postedSign(s,a,a.sign,0,0,s.main);assert.ok(!/translate\(0,25\) rotate/.test(sg),'worksheet '+s.id+': T13 must turn with its sign');}
   if(a.light){lights++;const html=V.render(s,{});const rot=V.signRot(a.a).toFixed(1);assert.ok(html.includes('rotate('+rot+')"><rect x="-6" y="-14"')||V.signRot(a.a)===0,'worksheet '+s.id+' arm '+i+': light must be rotated '+rot);}});}
   assert.ok(plates>0&&lights>0,'covered '+plates+' plates, '+lights+' lights');});
+test('signs and lights stand off the other roads and B3 stays a diamond on screen',()=>{const V=ctx.Render;for(const s of ctx.WORKSHEETS.concat(C.extras())){if(s.layout||s.round)continue;const {arms:G,R0}=V.geom(s);s.arms.forEach((a,i)=>{if(a.side)return;
+  if(a.sign){const p=V.signPos(s,i,G,R0);assert.ok(!V.onOtherRoad(s,i,G,p,0.7),'worksheet '+s.id+' arm '+i+': sign on another road');}
+  if(a.light){const p=V.P(a.a,V.lightDist(s,i,G,R0),G[i].inW+0.95);assert.ok(!V.onOtherRoad(s,i,G,p,0.7),'worksheet '+s.id+' arm '+i+': light on another road');}
+  if(a.sign==='B3'){const r=(V.signRot(a.a)+V.squareFix(V.signRot(a.a))+45)%90;assert.ok(Math.abs(r-45)<0.01,'worksheet '+s.id+' arm '+i+': B3 must look like a diamond');}});}});
 test('every sign gets its own quadrant label from its real position',()=>{const V=ctx.Render;for(const s of ctx.WORKSHEETS.concat(C.extras())){if(s.layout)continue;const q=V.quadrants(s),signed=s.arms.map((a,i)=>a.sign&&!a.side?i:-1).filter(i=>i>=0);assert.equal(Object.keys(q).length,signed.length,'worksheet '+s.id);assert.equal(new Set(Object.values(q)).size,signed.length,'worksheet '+s.id);for(const i of signed){const p=V.signPos(s,i),ang=((Math.atan2(200-p[1],p[0]-200)*180/Math.PI)+360)%360;assert.equal(q[i][0],String(Math.floor(ang/90)%4+1),'worksheet '+s.id+' arm '+i);}}});
 test('a wrong order names the conflicting pair for the drawing',()=>{const s=fixture([car('N',1,3),car('W',2,0)]);const r=R.validate(s,[['N'],['W']]);assert(!r.ok);assert.equal(JSON.stringify(r.pairs),'[["N","W"]]');assert.equal(R.validate(s,[['W'],['N']]).pairs.length,0);});
 const bank=JSON.parse(fs.readFileSync(dir+'questions.json','utf8'));

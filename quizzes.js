@@ -28,8 +28,8 @@
  const bankAll=s=>data[s.key==='categories'?'categories':'priority'];
  const examSpec=s=>{const n=Math.min(EXAM_N,bankAll(s).length);return {n,min:Math.max(1,Math.round(n*40/45)),need:Math.ceil(n*PASS)};};
  function startExam(s){const {n,min}=examSpec(s);const qs=bankAll(s).map(q=>[Math.random(),q]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1]);
-   s.exam={run:true,qs,ans:qs.map(()=>new Set()),i:0,start:Date.now(),end:Date.now()+min*60000,review:-1};draw(s);}
- function finishExam(s){const e=s.exam;if(!e||!e.run)return;e.run=false;e.ms=Math.min(Date.now(),e.end)-e.start;
+   s.exam={run:true,qs,ans:qs.map(()=>new Set()),i:0,start:Date.now(),end:Date.now()+min*60000,review:-1};draw(s);try{history.pushState({tab:s.key,exam:1},'');}catch{}}
+ function finishExam(s){const e=s.exam;if(!e||!e.run)return;e.run=false;if(modal.open)modal.close();e.ms=Math.min(Date.now(),e.end)-e.start;
    e.ok=e.qs.map((q,i)=>e.ans[i].size>0&&window.PriorityRules.checkAnswers(q,e.ans[i]));
    const right=e.ok.filter(Boolean).length,{n,need}=examSpec(s);e.pass=right>=need;
    const h=saved[s.key]||(saved[s.key]={}),now=new Date().toISOString();
@@ -90,6 +90,12 @@
      $('.tabbar [data-tab="'+key+'"]').click();if(!s.bank)await load(s);if(s.wrongOnly){s.wrongOnly=false;setBank(s);}
      const i=s.bank.findIndex(q=>String(q.id)===String(id));if(i>=0){s.index=i;reset(s);}return i>=0;},
    reapply(){if(!data||!window.PRCorrections)return;window.PRCorrections.applyQuestions(data);Object.values(states).forEach(s=>{if(s.bank)draw(s);});},
+   /* Бутон „Назад“ по време на пробния изпит: пита преди прекъсване; при преглед на въпрос връща към резултата. */
+   back(){const s=Object.values(states).find(x=>!x.section.hidden),e=s&&s.exam;if(!e)return false;
+     if(e.run){const q=s.section.querySelector('[data-exam="quit"]');if(q)q.click();return true;}
+     if(e.review>=0){e.review=-1;draw(s);return true;}
+     if(e.intro){s.exam=null;draw(s);return true;}
+     return false;},
    current(){const s=Object.values(states).find(x=>!x.section.hidden);return s&&s.bank?{key:s.key,q:s.bank[s.index]}:null;}
  };
  // Обяснение след грешка: текст от explanations.js, иначе верните отговори; плюс бележка от корекция.
