@@ -832,7 +832,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function openById(id){const i=bank.findIndex(x=>String(x.id)===String(id));if(i<0)return false;nav.click();reset(i);return true;}
  root.PriorityTrainer={bank,state:T,reset,draw,open:openById,currentId:()=>T.sc.id,currentTitle:()=>T.sc.title,snapshot:()=>{const svg=section.querySelector('#pt-scene svg');if(!svg)return '';const cs=getComputedStyle(document.body);return svg.outerHTML.replace(/var\((--[\w-]+)\)/g,(m,v)=>cs.getPropertyValue(v).trim()||'#888');}};
 })(typeof window==='undefined'?globalThis:window);
-</script><link rel="stylesheet" href="review.css?v=20261213k"><script src="theory.js?v=20261213k"></script><script src="explanations.js?v=20261213k"></script><script src="quizzes.js?v=20261213k"></script><script src="config.js?v=20261213k"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261213k"></script><script>
+</script><link rel="stylesheet" href="review.css?v=20261213k"><script src="theory.js?v=20261213k"></script><script src="explanations.js?v=20261213k"></script><script src="quizzes.js?v=20261213k"></script><script src="config.js?v=20261213k"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261213x"></script><script>
 /* Бутон „Назад“ на телефона: затваря отворения прозорец или връща към предишния раздел, вместо да излиза от приложението. */
 (()=>{if(!history.pushState)return;let skip=false;
  const tab=()=>document.querySelector('.tabbar [aria-current="page"]')?.dataset.tab||'priority';

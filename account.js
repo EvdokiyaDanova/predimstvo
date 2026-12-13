@@ -603,8 +603,21 @@
   /* ---- Напредък на курсистите (учител/администратор) ---- */
   const mmss = ms => { const t = Math.round(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  // Прогресът се пише от браузъра на курсиста – преди показване всяко поле става число или текст с очаквания вид.
+  const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const str = (v, max) => String(v ?? '').slice(0, max || 200);
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const arr = v => Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [];
+  function clean(d) {
+    const g = obj(d[KEYS[0]]), q0 = obj(d[KEYS[1]]);
+    const history = arr(g.history).slice(-1000).map(h => obj(h)).map(h => ({ id: str(h.id, 20), title: str(h.title, 120), date: str(h.date, 40), decideMs: num(h.decideMs), errors: num(h.errors) }));
+    const quiz = {};
+    Object.entries(q0).forEach(([b, items]) => { if (b[0] === '_' || !/^[\w-]{1,40}$/.test(b)) return; quiz[b] = {}; Object.entries(obj(items)).slice(0, 2000).forEach(([id, x]) => { x = obj(x); quiz[b][str(id, 20)] = { attempts: num(x.attempts), correct: num(x.correct), last: x.last === true, date: str(x.date, 40) }; }); });
+    const exams = arr(q0._exams).slice(-50).map(e => obj(e)).map(e => ({ bank: str(e.bank, 40), date: str(e.date, 40), n: num(e.n), ok: num(e.ok), need: num(e.need), ms: num(e.ms), pass: e.pass === true }));
+    return { history, quiz, exams };
+  }
   function summarize(row) {
-    const d = row.data || {}, g = d[KEYS[0]] || {}, q0 = d[KEYS[1]] || {}, exams = Array.isArray(q0._exams) ? q0._exams : Object.values(q0._exams || {}), q = Object.fromEntries(Object.entries(q0).filter(([b]) => b[0] !== '_'));
+    const c = clean(obj(row.data)), g = { history: c.history }, q = c.quiz, exams = c.exams;
     const hist = (g.history || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const timed = hist.filter(h => h.decideMs > 0).map(h => h.decideMs);
     const k = Math.min(5, Math.floor(timed.length / 2));
