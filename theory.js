@@ -59,10 +59,71 @@
 "html": "<ul><li>Пътят може да има няколко платна за движение, видимо отделени едно от друго <span class=\"law\">§ 6, т. 3 ДР ЗДвП</span>. На булевард обикновено има централно платно и локално платно до тротоара.</li><li>Минаването от едно платно в друго през прекъсването на разделителната ивица е <b>маневра</b>: преди нея се убеждаваш, че няма да създадеш опасност, и подаваш сигнал <span class=\"law\">чл. 25, ал. 1 ЗДвП</span>.</li><li>Който навлиза в съседна пътна лента, <b>пропуска движещите се по нея</b>. Ако двама навлизат едновременно в една и съща лента от две съседни ленти, предимство има десният <span class=\"law\">чл. 25, ал. 2</span>.</li><li>Знак Б1 или Б2 на изхода от локалното платно потвърждава задължението да пропуснеш движещите се по централното; при Б2 спираш задължително <span class=\"law\">чл. 50, ал. 1</span>.</li><li>На път с две или три самостоятелни платна за движение е забранено да навлизаш в крайното ляво платно <span class=\"law\">чл. 16, ал. 2</span>.</li><li>Критично място: прекъсването на ивицата – там спираш и чакаш, докато лентата, в която влизаш, се освободи.</li></ul>"
 }
 ];
+ /* ---- Схеми към теорията: рисуват се със същия чертожник като задачите. ----
+  * Цветът на колата = коя група тръгва: зелено – първа, синьо – втора, оранжево – трета. */
+ const ax=(more)=>[0,90,180,270].map((a,i)=>Object.assign({a},(more||{})[i]||{}));
+ const kar=(n,arm,to,lane,more)=>Object.assign({n,arm,to,lane:lane||0,kind:'car'},more||{});
+ const SB1={sign:'B1'},SB3={sign:'B3'},G={main:'green'},Rd={main:'red'};
+ const ws=id=>{const w=(window.WORKSHEETS||[]).find(x=>x.id===id);return w?JSON.parse(JSON.stringify(w)):null;};
+ const keyGroups=k=>{const g={};String(k).split(/…|\.\.\./).forEach((x,i)=>x.split(',').map(n=>n.trim()).filter(Boolean).forEach(n=>g[n]=i+1));return g;};
+ const legend='<span class="th-key"><i style="background:#16a34a"></i>първи <i style="background:#2563eb"></i>втори <i style="background:#ea580c"></i>трети</span>';
+ const FIGS={
+  right:{sc:{control:'equal',arms:ax(),cars:[kar('А',0,2),kar('Б',3,1)]},g:{А:1,Б:2},cap:'<b>Дясна ръка.</b> Равнозначни пътища, без знаци. А идва отдясно на Б, затова А минава първи.'},
+  prio:{sc:{control:'signs',main:[1,3],arms:ax({0:SB1,1:SB3,2:SB1,3:SB3}),cars:[kar('А',1,3),kar('Б',2,0)]},g:{А:1,Б:2},cap:'<b>Знаци.</b> Б е на път без предимство (триъгълникът Б1) и пропуска А, въпреки че А е отляво.'},
+  left:{sc:{control:'lights',arms:ax({0:{light:Rd},1:{light:G},2:{light:Rd},3:{light:G}}),cars:[kar('А',1,3),kar('Б',3,2)]},g:{А:1,Б:2},cap:'<b>Ляв завой.</b> И двамата имат зелено. Б завива наляво и пропуска насрещния А.'},
+  tram:{sc:{control:'equal',arms:ax(),cars:[kar('Т',2,0,0,{kind:'tram',lat:1.6,outLat:-1.6}),kar('А',3,1)]},g:{Т:1,А:2},cap:'<b>Трамвай.</b> Равнозначни пътища: трамваят Т минава пръв, въпреки че идва отляво на А.'},
+  solve:{ws:5,cap:'Пример (кръстовище 5): първо 3 по пътя с предимство, после заедно 1 и 2. Запис: <b>3 … 1, 2</b>.'},
+  signsmain:{sc:{control:'signs',main:[1,3],arms:ax({0:SB1,1:SB3,2:SB1,3:SB3}),cars:[kar('А',3,1),kar('Б',0,2)]},g:{А:1,Б:2},cap:'Ромбът Б3 стои на пътя с предимство (вертикалния). Триъгълникът Б1 – на второстепенния. Б чака А.'},
+  t13:{ws:7,cap:'<b>Т13 под знака.</b> Удебелените линии показват пътя с предимство, който тук завива. Първо минават колите по него, после останалите.'},
+  missing:{sc:{control:'signs',main:[1,3],arms:ax({0:SB1,1:SB3,2:SB1}),cars:[kar('А',3,1)]},cap:'Ти си колата А (долу) и пред теб знак няма. Отсреща има ромб Б3, а на страничните пътища стоят триъгълници Б1. Значи ти си на пътя с предимство.'},
+  lights:{sc:{control:'lights',arms:ax({0:{light:Rd},1:{light:G},2:{light:Rd},3:{light:G}}),cars:[kar('А',1,3),kar('Б',3,1),kar('В',0,2)]},g:{А:1,Б:1},cap:'А и Б имат зелено и минават заедно. В (отдясно) има червено и чака, затова колата му е бяла.'},
+  oneway:{ws:17,cap:'Кола 1 излиза от еднопосочен път и завива към двупосочен. Завива по най-краткия път, в най-близката лента по своята посока.'},
+  local:{extra:'local-in',cap:'Кола 1 минава от централното в локалното платно. Това е маневра: пропуска 2, която вече се движи по локалното.'},
+ };
+ const TYPES=[['Кръстообразно',[0,90,180,270]],['Х-образно',[35,145,215,325]],['Т-образно',[0,180,270]],['У-образно',[90,215,325]]];
+ function fig(name){
+   const f=FIGS[name],R=window.Render;if(!f||!R)return '';let svg='',hasG=!!f.g;
+   try{
+     if(f.ws){const w=ws(f.ws);if(!w)return '';const g=/\d/.test(w.key)&&!/[а-я]{3}/i.test(w.key)?keyGroups(w.key):{};hasG=Object.keys(g).length>0;svg=R.render(w,{groupOf:g,showPaths:true});}
+     else if(f.extra){const x=(window.PriorityCore?.extras?.()||[]).find(e=>e.id===f.extra);hasG=true;svg=x&&window.PriorityTrainer?.boulevard?window.PriorityTrainer.boulevard(x,keyGroups((x.expected||[]).map(g=>g.join(',')).join('…'))):'';}
+     else svg=R.render(f.sc,{groupOf:f.g||{},showPaths:true});
+   }catch(e){return '';}
+   if(!svg)return '';
+   return '<figure class="th-fig">'+svg+'<figcaption>'+f.cap+(hasG?' '+legend:'')+'</figcaption></figure>';
+ }
+ function typesFig(){const R=window.Render;if(!R)return '';
+   let h='<div class="th-types">'+TYPES.map(([t,a])=>'<figure>'+R.render({control:'equal',arms:a.map(x=>({a:x})),cars:[]},{})+'<figcaption>'+t+'</figcaption></figure>').join('');
+   const r=ws(14);if(r){try{h+='<figure>'+R.render(r,{})+'<figcaption>Кръгово</figcaption></figure>';}catch(e){}}
+   return h+'</div>';}
+ function lightSeq(){const R=window.Render;if(!R?.lightSVG)return '';
+   const one=(m,t)=>'<figure><svg viewBox="-16 -18 32 36" class="th-light">'+R.lightSVG({main:m},0,0,0)+'</svg><figcaption>'+t+'</figcaption></figure>';
+   return '<div class="th-lights">'+one('red','Червено – спираш')+'<span>→</span>'+one('redyellow','Червено + жълто – още чакаш')+'<span>→</span>'+one('green','Зелено – минаваш')+'<span>→</span>'+one('yellow','Жълто – спираш, ако можеш')+'</div>';}
+ // Къде в текста стои всяка схема: след абзаца/точката, в която е посоченият текст.
+ const PLACE={
+  order:[['Дясна ръка','right'],['Знаци за предимство</b>','prio'],['Ляв и обратен завой','left'],['Трамвай</b>','tram']],
+  solve:[['Запис:','solve']],
+  signs:[['„Пропусни движещите се по пътя с предимство“ и <b>Б2','signsmain'],['Т13</b> „Направление','t13']],
+  missing:[['Погледни другите клонове','missing']],
+  lights:[['обърнат към водачите от този вход','lights'],['Редът е червено','#seq']],
+  types:[['Кръстообразно','#types']],
+  oneway:[['Ляв завой към двупосочен път','oneway']],
+  carriageways:[['Който навлиза в съседна пътна лента','local']],
+ };
+ function withFigs(t,h){
+   (PLACE[t.id]||[]).forEach(([anchor,name])=>{
+     const i=h.indexOf(anchor);if(i<0)return;
+     const ends=['</li>','</p>','</ol>','</ul>'].map(e=>{const j=h.indexOf(e,i);return j<0?Infinity:j+e.length;});let j=Math.min(...ends);if(!isFinite(j))j=h.length;
+     // В списък схемата не може да стои между <li>: слагаме я в края на точката.
+     const inLi=h.lastIndexOf('<li',i)>h.lastIndexOf('</li>',i);
+     const f=name==='#seq'?lightSeq():name==='#types'?typesFig():fig(name);if(!f)return;
+     if(inLi){const k=h.indexOf('</li>',i);h=h.slice(0,k)+f+h.slice(k);}else h=h.slice(0,j)+f+h.slice(j);
+   });
+   return h;
+ }
  const intro='<p class="small muted">По действащия ЗДвП (последна промяна в правилата за предимство – ДВ бр. 64/2025; ДВ бр. 16/2026 не ги засяга), ППЗДвП и Наредбата за сигнализация от 2023 г.</p>';
  const dlg=document.createElement('dialog');dlg.className='pt-dlg th-dlg';document.body.append(dlg);
  const sign=t=>window.Render?Render.signSVG(t,0,0,24):'';
- function html(t){return t.html.replace(/SIGN_(B\d)/g,(m,k)=>sign(k));}
+ function html(t){return withFigs(t,t.html.replace(/SIGN_(B\d)/g,(m,k)=>sign(k)));}
  function open(id){
    const t=TOPICS.find(x=>x.id===id)||TOPICS[0];
    dlg.innerHTML='<div class="th-head"><h3>📖 Теория</h3><button class="chip" data-th-close aria-label="Затвори">✕</button></div><div class="th-nav">'+TOPICS.map(x=>'<button class="chip'+(x.id===t.id?' on':'')+'" data-th="'+x.id+'">'+x.short+'</button>').join('')+'</div><article class="th-body"><h4 class="th-title">'+t.title+'</h4>'+html(t)+intro+'</article>';
@@ -80,5 +141,5 @@
    return 'order';
  }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-theory]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();open(b.dataset.theory);},true);
- window.PRTheory={open,topicFor,topics:TOPICS};
+ window.PRTheory={open,topicFor,topics:TOPICS,html,FIGS,PLACE};
 })();

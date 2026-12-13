@@ -18,7 +18,10 @@
    if(sc.expected){
      const allowed=new Set(sc.expected.flat());part.forEach((v,i)=>{if(allowed.has(cars[i].n)&&!v)invalid=true;part[i]=v&&allowed.has(cars[i].n);});
      for(const name of allowed)if(!index.has(name))invalid=true;
-     sc.expected.forEach((g,k)=>g.forEach(a=>sc.expected.slice(0,k).flat().forEach(b=>add(index.get(a),index.get(b),sc.note))));
+     // Ключ, поправен от учител: изчакването важи само за двойки с пресичащи се траектории,
+     // за да не се отхвърлят равностойни подредби (напр. „3 … 1, 2“ при независими 1 и 3).
+     const needs=(a,b)=>{if(!sc.expectedLoose)return true;const A=cars[a],B=cars[b];return A==null||B==null||A.to==null||B.to==null||A.arm===B.arm||E.conflict(sc,A,B);};
+     sc.expected.forEach((g,k)=>g.forEach(a=>sc.expected.slice(0,k).flat().forEach(b=>{const i=index.get(a),j=index.get(b);if(i==null||j==null||needs(i,j))add(i,j,sc.note);})));
    }else if(sc.rules){
      for(const [a,b]of sc.rules)add(index.get(a),index.get(b),sc.note);
    }else{

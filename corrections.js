@@ -24,7 +24,9 @@
       const r = map.get('worksheet:' + w.id);
       if (r && r.value && r.value.key) {
         w.key = r.value.key;
-        w.expected = keyGroups(r.value.key);
+        // Ключ с номера на участници става правило за проверка; текстов ключ остава само за показване.
+        const g = keyGroups(r.value.key), names = new Set((w.cars || []).concat(w.walkers || []).map(c => c.n));
+        if (g.length && g.flat().every(n => names.has(n))) { w.expected = g; w.expectedLoose = true; }
         w.correction = { note: r.note, by: r.author_name, at: r.created_at };
         w.note = (r.note ? r.note + ' ' : '') + '(Коригирано от ' + (r.author_name || 'учител') + '.)';
       }
