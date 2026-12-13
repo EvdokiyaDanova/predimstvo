@@ -71,13 +71,14 @@
     .acc-scroll{overflow-x:auto}
     .acc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.acc-head h3{margin:0 0 10px}
     .acc-out{flex:none;border:1.5px solid var(--sign-red,#c22);color:var(--sign-red,#c22);background:transparent;border-radius:999px;padding:5px 12px;font:700 13px inherit;cursor:pointer}.acc-out:hover{background:var(--bad-bg,#fdecec)}
+    @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .acc-out{color:#ff9b9b;border-color:#ff9b9b}}:root[data-theme="dark"] .acc-out{color:#ff9b9b;border-color:#ff9b9b}
     .acc-task{margin:0 0 4px;font-size:15px}
     .acc-good{color:var(--go,#1a7f37);font-weight:700}
     .acc-dlg .acc-msg[role=status]{position:sticky;top:-2px;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.12)}
     .acc-out{min-height:40px}
     .acc-dlg details>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer}
-    .acc-more{margin-top:4px;border-top:1px solid var(--line,#ccd)}.acc-more>summary{font-weight:700}
-    .acc-filters{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;position:sticky;top:-2px;background:var(--surface,#fff);z-index:2}
+    .acc-more{margin-top:4px;border-top:1px solid var(--line,#ccd)}.acc-more>summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none}.acc-more>summary::-webkit-details-marker{display:none}.acc-more>summary small{font-weight:400;color:var(--muted,#667)}
+    .acc-filters{display:flex;flex-wrap:wrap;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;position:sticky;top:-2px;background:var(--surface,#fff);z-index:2}
     .acc-filters button{flex:none;min-height:40px;border:1.5px solid var(--line,#ccd);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#111);padding:4px 12px;font:600 13px inherit;cursor:pointer}
     .acc-filters button[aria-pressed=true]{background:var(--ink,#111);color:var(--bg,#fff);border-color:var(--ink,#111)}
     .acc-wait{font-size:12px;font-weight:700;color:#8a4b00;background:#fff3d6;border-radius:999px;padding:1px 8px;white-space:nowrap}
@@ -85,8 +86,11 @@
     .acc-search{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.acc-search input{flex:1 1 180px;min-height:44px;font:15px inherit;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line,#ccd);background:var(--surface,#fff);color:var(--ink,#111)}
     .acc-search button{min-height:44px}
     .acc-sub{margin:12px 0 4px;font:700 12px inherit;letter-spacing:.05em;text-transform:uppercase;opacity:.65}
+    .acc-toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 58px);z-index:40;width:min(440px,calc(100vw - 20px));display:flex;align-items:center;gap:6px;background:var(--surface,#fff);color:var(--ink,#111);border:2px solid var(--sign-yellow,#f6c400);border-radius:14px;padding:8px 8px 8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+    .acc-toast[hidden]{display:none}.acc-toast-t{flex:1;min-width:0;display:flex;flex-direction:column;font-size:13.5px;line-height:1.3}.acc-toast-t span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .acc-toast button{flex:none;min-height:40px;min-width:40px;border:0;border-radius:10px;font:700 14px inherit;cursor:pointer;background:transparent;color:var(--ink,#111)}.acc-toast button[data-t=go]{background:#15803d;color:#fff;padding:0 14px}
     .acc-return{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:30;display:flex;gap:2px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-radius:999px;overflow:hidden}
-    .acc-return[hidden]{display:none}.acc-return button{border:0;background:var(--ink,#1d232b);color:#fff;font:700 14px inherit;min-height:46px;padding:0 16px;cursor:pointer}.acc-return button+button{padding:0 14px;opacity:.85}.acc-bad{color:var(--sign-red,#c22);font-weight:700}
+    .acc-return[hidden]{display:none}.acc-return button{border:0;background:var(--ink,#1d232b);color:var(--bg,#fff);font:700 14px inherit;min-height:46px;padding:0 16px;cursor:pointer}.acc-return button+button{padding:0 14px;opacity:.85}.acc-bad{color:var(--sign-red,#c22);font-weight:700}
   </style>`);
 
   /* ---------- UI ---------- */
@@ -168,15 +172,15 @@
     dlg.innerHTML = `<div class="acc-head"><h3>${p.display_name && p.display_name !== ROLE[p.role] ? esc(p.display_name) + ' ' : ''}<span class="acc-pill">${ROLE[p.role]}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>${msg()}
       <div class="acc-menu">
         ${admin
-          ? `<button class="btn ${noticeCount() ? 'primary' : 'ghost'}" data-acc="queue">📥 За преглед${badge(noticeCount())}<small>Въпроси от курсисти · сигнали · поправки на учителя · забележки</small></button>`
+          ? `<button class="btn ${noticeCount() ? 'primary' : 'ghost'}" data-acc="queue">📥 За преглед${badge(noticeCount())}<small>${noticeCount() ? noticeParts().join(' · ') : 'Всичко е прегледано ✓'}</small></button>`
           : `<button class="btn ${asks ? 'primary' : 'ghost'}" data-acc="asks">💬 Отговори на курсистите${badge(asks, 'чакат')}<small>Въпроси за задачи – отговаряш тук</small></button>`}
         <button class="btn ghost" data-acc="students">👥 Курсисти<small>Търси по име · кръстовища, тестове и пробни изпити</small></button>
         ${admin ? '<button class="btn ghost" data-acc="roles">🔑 Роли<small>Кой е курсист, учител или администратор</small></button>' : ''}
         ${fixBtn}
+        ${admin ? '' : `<button class="btn ${notesCount() ? 'primary' : 'ghost'}" data-acc="notes">📝 Забележки до администратора${badge(notesCount(), 'нов отговор')}<small>Пиши какво да се промени в приложението – функции или изглед</small></button>`}
       </div>
-      <details class="acc-more" ${!admin && notesCount() ? 'open' : ''}><summary>Още${!admin && notesCount() ? badge(notesCount(), 'нов отговор') : ''}</summary><div class="acc-menu">
-        ${admin ? '' : `<button class="btn ${notesCount() ? 'primary' : 'ghost'}" data-acc="notes">📝 Писма до администратора${badge(notesCount(), 'нов отговор')}<small>Какво да се промени в приложението – функции или изглед</small></button>
-        <button class="btn ghost" data-acc="myreports">⚑ Сигнали за грешки<small>${myOpen ? myOpen + ' чакат администратора' : 'Изпратените сигнали и какво е направено'}</small></button>`}
+      <details class="acc-more"><summary>Още ▾ <small>${admin ? 'история, имейл' : 'сигнали, история, имейл'}</small></summary><div class="acc-menu">
+        ${admin ? '' : `<button class="btn ghost" data-acc="myreports">⚑ Сигнали за грешки<small>${myOpen ? myOpen + ' чакат администратора' : 'Изпратените сигнали и какво е направено'}</small></button>`}
         <button class="btn ghost" data-acc="history">📜 История на корекциите<small>Кой, кога и какво е поправил</small></button>
         <button class="btn ghost" data-acc="contact">✉ Имейл за известия${p.contact_email ? '<small>' + esc(p.contact_email) + '</small>' : ''}</button>
       </div></details>
@@ -372,13 +376,62 @@
       const seen = A.profile.seen_at || '1970';
       A.corrNew = window.PRCorrections.list.filter(r => r.author && r.author !== A.user.id && String(r.created_at) > String(seen));
     } else A.corrNew = [];
-    paintButton();
+    paintButton(); notify();
   }
   const loadReports = loadNotices;
   const openAsks = () => A.asks.filter(a => !a.answered_at);
   const newAnswers = () => A.asks.filter(a => a.user_id === A.user?.id && a.answered_at && !a.student_seen);
   const openNotes = () => A.notes.filter(n => n.status === 'open');
   const newNoteAnswers = () => A.notes.filter(n => n.author === A.user?.id && !n.author_seen);
+  // Кратко „какво чака“ за менюто и известието.
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  function noticeParts() {
+    const admin = A.profile?.role === 'admin', out = [];
+    if (!isStaff()) { if (newAnswers().length) out.push(plural(newAnswers().length, 'нов отговор от учителя', 'нови отговора от учителя')); return out; }
+    if (admin && openNotes().length) out.push(plural(openNotes().length, 'забележка от учителя', 'забележки от учителя'));
+    if (admin && openReports().length) out.push(plural(openReports().length, 'сигнал за грешка', 'сигнала за грешка'));
+    if (admin && A.corrNew.length) out.push(plural(A.corrNew.length, 'поправка на отговор', 'поправки на отговори'));
+    if (openAsks().length) out.push(plural(openAsks().length, 'въпрос от курсист', 'въпроса от курсисти'));
+    if (!admin && newNoteAnswers().length) out.push(plural(newNoteAnswers().length, 'отговор от администратора', 'отговора от администратора'));
+    return out;
+  }
+  // Известие при ново нещо (проверява се на всяка минута, докато сайтът е отворен).
+  const toast = document.createElement('div'); toast.className = 'acc-toast'; toast.setAttribute('role', 'status'); toast.hidden = true; document.body.append(toast);
+  const baseTitle = document.title;
+  function noticeItems() {
+    if (!A.user) return [];
+    const admin = A.profile?.role === 'admin', it = [];
+    if (!isStaff()) newAnswers().forEach(a => it.push({ id: 'ans:' + a.id, view: 'myasks', text: '💬 Учителят отговори на въпроса ти' }));
+    else {
+      if (admin) openNotes().forEach(n => it.push({ id: 'note:' + n.id, view: 'queue', f: 'notes', text: '📝 Забележка от ' + (n.author_name || 'учителя') + ': „' + String(n.body).slice(0, 80) + '“' }));
+      if (admin) openReports().forEach(r => it.push({ id: 'report:' + r.id, view: 'queue', f: 'reports', text: '⚑ Сигнал от ' + (r.author_name || 'учителя') + ': „' + String(r.note).slice(0, 80) + '“' }));
+      if (admin) A.corrNew.forEach(c => it.push({ id: 'corr:' + (c.id ?? c.kind + c.item_id + c.created_at), view: 'queue', f: 'corr', text: '✎ ' + (c.author_name || 'Учителят') + ' поправи отговор' }));
+      openAsks().forEach(a => it.push({ id: 'ask:' + a.id, view: admin ? 'queue' : 'asks', f: 'asks', text: '💬 Въпрос от ' + (a.user_name || 'курсист') + ': „' + String(a.body).slice(0, 80) + '“' }));
+      if (!admin) newNoteAnswers().forEach(n => it.push({ id: 'noteans:' + n.id + ':' + n.answered_at, view: 'notes', text: '📝 Администраторът отговори на забележката ти' }));
+    }
+    return it;
+  }
+  function notify() {
+    const n = A.user ? noticeCount() : 0;
+    document.title = n ? '(' + n + ') ' + baseTitle : baseTitle;
+    if (!A.user) { toast.hidden = true; return; }
+    const key = 'pr-notified-' + A.user.id; let seen; try { seen = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch { seen = new Set(); }
+    const items = noticeItems(), fresh = items.filter(x => !seen.has(x.id));
+    const save = () => { try { localStorage.setItem(key, JSON.stringify(items.map(x => x.id).slice(-500))); } catch { } };
+    // Докато е отворен списъкът, в който се виждат новите неща, те се броят за видени.
+    if (dlg.open) { if (['queue', 'asks', 'notes', 'myasks'].includes(A.view)) save(); return; }
+    if (!fresh.length) return;
+    const first = fresh[0], one = fresh.length === 1;
+    toast.innerHTML = `<span class="acc-toast-t"><b>🔔 ${one ? 'Ново известие' : fresh.length + ' нови известия'}</b><span>${esc(one ? first.text : noticeParts().join(' · '))}</span></span><button data-t="go">Виж</button><button data-t="x" aria-label="Скрий">✕</button>`;
+    toast.dataset.view = first.view; toast.dataset.f = one && first.f ? first.f : 'all'; toast.hidden = false; toast.save = save;
+    // Известието се брои за видяно, когато го затвориш, отвориш или то изчезне само след 15 секунди.
+    clearTimeout(notify.t); notify.t = setTimeout(() => { toast.hidden = true; save(); }, 15000);
+  }
+  toast.addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return; toast.hidden = true; clearTimeout(notify.t); toast.save?.(); if (b.dataset.t !== 'go') return;
+    A.filter = toast.dataset.f || 'all'; const t = document.createElement('button'); t.dataset.acc = toast.dataset.view; t.hidden = true;
+    A.view = 'main'; draw(); dlg.append(t); dlg.showModal(); t.click(); t.remove();
+  });
   const notesCount = () => !isStaff() ? 0 : A.profile.role === 'admin' ? openNotes().length : newNoteAnswers().length;
   const noticeCount = () => !isStaff() ? newAnswers().length : A.profile.role === 'admin' ? openReports().length + openAsks().length + A.corrNew.length + openNotes().length : openAsks().length + newNoteAnswers().length;
 
@@ -399,7 +452,7 @@
   function drawNotes() {
     dlg.classList.add('wide');
     const admin = A.profile.role === 'admin', fresh = admin ? [] : A.notes.filter(n => A.freshIds?.has(n.id)), open = openNotes().filter(n => !fresh.includes(n)), closed = A.notes.filter(n => n.status !== 'open' && !fresh.includes(n));
-    dlg.innerHTML = `<h3>📝 ${admin ? 'Забележки от учителя' : 'Забележки към администратора'}</h3>${msg()}
+    dlg.innerHTML = `<h3>📝 ${admin ? 'Забележки от учителя' : 'Забележки до администратора'}</h3>${msg()}
       ${A.notesError ? `<p class="acc-msg">Забележките не се заредиха: ${esc(A.notesError)}. Пусни отново supabase/schema.sql в Supabase → SQL Editor.</p>` : ''}
       <p class="small">${admin ? 'Тук учителят пише какво да се поправи или добави в приложението. Отговори и отбележи какво е направено.' : 'Напиши какво да се промени в приложението – нова функция, нещо, което не работи, или изглед (цветове, размери, текстове). Администраторът ще отговори тук.'}</p>
       ${fresh.length ? `<h4>🔔 Нов отговор от администратора <span class="acc-badge">${fresh.length}</span></h4>${fresh.map(n => noteCard(n, admin)).join('')}` : ''}
@@ -503,10 +556,10 @@
     dlg.innerHTML = `<h3>📥 За преглед</h3>${msg()}${errHtml}
       <div class="acc-filters" role="group" aria-label="Филтър">${F.map(([k, t, n]) => `<button data-acc="filter" data-f="${k}" aria-pressed="${f === k}">${t}${n ? ' · ' + n : ''}</button>`).join('')}</div>
       ${empty ? '<p class="acc-msg ok">Всичко е прегледано ✓</p>' : ''}
-      ${show('asks') && (asks.length || f === 'asks') ? askSec(true) : ''}
+      ${show('notes') && (notesOpen.length || f === 'notes') ? `<p class="acc-sub">📝 Забележки от учителя (${notesOpen.length})</p>${notesOpen.length ? notesOpen.map(n => noteCard(n, true)).join('') : '<p class="small muted">Няма отворени забележки ✓</p>'}${f === 'notes' ? '<div class="acc-actions"><button class="btn ghost" data-acc="notes">Всички забележки (и затворените) →</button></div>' : ''}` : ''}
       ${show('reports') && (open.length || f === 'reports') ? `<p class="acc-sub">⚑ Сигнали от учителя (${open.length})</p>${open.length ? open.map(reportCard).join('') : '<p class="small muted">Няма нови сигнали ✓</p>'}${f === 'reports' && closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(reportCard).join('')}</details>` : ''}` : ''}
       ${show('corr') && (corr.length || f === 'corr') ? `<p class="acc-sub">✎ Нови поправки от учителя (${corr.length})</p>${corr.length ? corr.map(corrCard).join('') + '<div class="acc-actions"><button class="btn ghost" data-acc="corr-seen">✓ Прегледах поправките</button></div>' : '<p class="small muted">Няма нови поправки ✓</p>'}` : ''}
-      ${show('notes') && (notesOpen.length || f === 'notes') ? `<p class="acc-sub">📝 Забележки от учителя (${notesOpen.length})</p>${notesOpen.length ? notesOpen.map(n => noteCard(n, true)).join('') : '<p class="small muted">Няма отворени забележки ✓</p>'}${f === 'notes' ? '<div class="acc-actions"><button class="btn ghost" data-acc="notes">Всички забележки (и затворените) →</button></div>' : ''}` : ''}
+      ${show('asks') && (asks.length || f === 'asks') ? askSec(true) : ''}
       ${f === 'all' ? '<div class="acc-actions"><button class="btn ghost" data-acc="history">📜 История на корекциите</button></div>' : ''}${back}`;
   }
   async function resolveReport(id, status) {
