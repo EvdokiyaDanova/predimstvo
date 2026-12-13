@@ -11,7 +11,7 @@
   const ROLE = { student: 'Курсист', teacher: 'Учител', admin: 'Администратор' };
   const configured = !!(cfg.url && cfg.anonKey && window.supabase);
   const sb = configured ? window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
-  const A = { user: null, profile: null, view: 'main', msg: '', busy: false, kind: 'worksheet', item: '1', questions: null, reports: [], asks: [], corrNew: [], students: null, student: null };
+  const A = { user: null, profile: null, view: 'main', msg: '', busy: false, kind: 'worksheet', item: '1', questions: null, reports: [], asks: [], notes: [], corrNew: [], students: null, student: null };
   const itemName = (kind, id) => kind === 'worksheet' ? 'Кръстовище ' + id : 'Въпрос № ' + id;
   const openReports = () => A.reports.filter(r => r.status === 'open');
 
@@ -104,6 +104,7 @@
     if (A.view === 'myasks') return drawMyAsks();
     if (A.view === 'inbox' && isStaff()) return drawInbox();
     if (A.view === 'students' && isStaff()) return drawStudents();
+    if (A.view === 'notes' && isStaff()) return drawNotes();
     if (A.view === 'contact') { dlg.innerHTML = `<h3>✉ Имейл за известия</h3>${msg()}<p class="small">${isStaff() ? 'Напиши имейл, ако искаш да получаваш известия за сигнали и статистика за курсистите.' : 'По желание.'}</p>${contactForm(A.profile || {})}<div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`; return; }
     const p = A.profile || {};
     if (isStaff()) return drawStaffMenu(p);
@@ -131,13 +132,14 @@
     dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role]}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>${msg()}
       <div class="acc-menu">
         <button class="btn ${n ? 'primary' : 'ghost'}" data-acc="inbox">🔔 Известия${n ? ' <span class="acc-badge">' + n + ' нови</span>' : ''}</button>
+        <button class="btn ${notesCount() ? 'primary' : 'ghost'}" data-acc="notes">📝 ${admin ? 'Забележки от учителя' : 'Забележки към администратора'}${notesCount() ? ' <span class="acc-badge">' + notesCount() + ' ' + (admin ? 'нови' : 'нов отговор') + '</span>' : ''}</button>
         <button class="btn ghost" data-acc="students">📊 Напредък на курсистите</button>
         <button class="btn ghost" data-acc="new-report">⚑ Отбележи отворената задача като грешна</button>
         <button class="btn ghost" data-acc="history">📜 История на корекциите</button>
         <button class="btn ghost" data-acc="contact">✉ Имейл за известия${p.contact_email ? ' <span class="small muted">(' + esc(p.contact_email) + ')</span>' : ''}</button>
         ${admin ? '<button class="btn ghost" data-acc="roles">👥 Роли на потребителите</button>' : ''}
       </div>
-      <p class="small muted">В „Известия“ са въпросите от курсистите${admin ? ', корекциите от учителя' : ''} и сигналите. Видиш ли грешка в задача – натисни ⚑ горе до нея.</p>
+      <p class="small muted">В „Известия“ са въпросите от курсистите${admin ? ', корекциите от учителя' : ''} и сигналите. В „Забележки“ ${admin ? 'учителят пише какво да се промени в приложението' : 'пишеш на администратора какво да се промени във функциите или изгледа'}. Видиш ли грешка в задача – натисни ⚑ горе до нея.</p>
       <div class="actions"><button class="btn ghost" data-acc="logout">Изход</button><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
@@ -284,8 +286,9 @@
   async function loadNotices() {
     if (!A.user) return;
     const jobs = [sb.from('asks').select('*').order('created_at', { ascending: false }).limit(300)];
-    if (isStaff()) jobs.push(sb.from('reports').select('*').order('created_at', { ascending: false }).limit(200));
-    const [asks, reports] = await Promise.all(jobs);
+    if (isStaff()) jobs.push(sb.from('reports').select('*').order('created_at', { ascending: false }).limit(200), sb.from('notes').select('*').order('created_at', { ascending: false }).limit(200));
+    const [asks, reports, notes] = await Promise.all(jobs);
+    if (notes) { A.notes = notes.error || !notes.data ? [] : notes.data; A.notesError = notes.error ? notes.error.message : ''; }
     A.asks = asks.error || !asks.data ? [] : asks.data; A.asksError = asks.error ? asks.error.message : '';
     if (reports) { A.reports = reports.error || !reports.data ? [] : reports.data; A.reportsError = reports.error ? reports.error.message : ''; }
     if (A.profile?.role === 'admin') {
@@ -298,7 +301,57 @@
   const loadReports = loadNotices;
   const openAsks = () => A.asks.filter(a => !a.answered_at);
   const newAnswers = () => A.asks.filter(a => a.user_id === A.user?.id && a.answered_at && !a.student_seen);
-  const noticeCount = () => isStaff() ? openReports().length + openAsks().length + A.corrNew.length : newAnswers().length;
+  const openNotes = () => A.notes.filter(n => n.status === 'open');
+  const newNoteAnswers = () => A.notes.filter(n => n.author === A.user?.id && !n.author_seen);
+  const notesCount = () => !isStaff() ? 0 : A.profile.role === 'admin' ? openNotes().length : newNoteAnswers().length;
+  const noticeCount = () => isStaff() ? openReports().length + openAsks().length + A.corrNew.length + notesCount() : newAnswers().length;
+
+  /* ---- Забележки: учител → администратор (функционалност, изглед) ---- */
+  const TOPIC = { feature: '⚙️ Функционалност', design: '🎨 Изглед', other: '💡 Друго' };
+  const NOTE_STATUS = { open: 'Чака', done: '✓ Направено', declined: '✕ Няма да се прави' };
+  function noteCard(n, admin) {
+    const open = n.status === 'open';
+    return `<div class="acc-card ${open || (n.author === A.user.id && !n.author_seen) ? 'open' : ''}">
+      <div><b>${TOPIC[n.topic] || TOPIC.other}</b> · <span class="small muted">${esc(n.author_name || '—')}, ${new Date(n.created_at).toLocaleString('bg-BG')}</span></div>
+      <div style="white-space:pre-wrap">${esc(n.body)}</div>
+      ${n.answered_at ? `<div class="acc-answer"><b>${NOTE_STATUS[n.status]}</b> · ${esc(n.answered_by || 'Администратор')}, ${new Date(n.answered_at).toLocaleDateString('bg-BG')}${n.answer ? `<div style="white-space:pre-wrap">${esc(n.answer)}</div>` : ''}</div>` : ''}
+      ${admin ? `<textarea data-acc-note-answer="${n.id}" rows="2" maxlength="2000" placeholder="${open ? 'Отговор към учителя (по желание)' : 'Нов отговор (по желание)'}"></textarea>
+      <div class="acc-row">${open ? '' : `<button class="btn ghost" data-acc="note-open" data-id="${n.id}">↺ Отвори пак</button>`}<button class="btn ${open ? 'primary' : 'ghost'}" data-acc="note-done" data-id="${n.id}">✓ Направено</button><button class="btn ghost" data-acc="note-declined" data-id="${n.id}">✕ Няма да се прави</button></div>`
+        : open ? '<div class="small muted">Чака администратора.</div>' : ''}
+    </div>`;
+  }
+  function drawNotes() {
+    dlg.classList.add('wide');
+    const admin = A.profile.role === 'admin', open = openNotes(), closed = A.notes.filter(n => n.status !== 'open');
+    dlg.innerHTML = `<h3>📝 ${admin ? 'Забележки от учителя' : 'Забележки към администратора'}</h3>${msg()}
+      ${A.notesError ? `<p class="acc-msg">Забележките не се заредиха: ${esc(A.notesError)}. Пусни отново supabase/schema.sql в Supabase → SQL Editor.</p>` : ''}
+      <p class="small">${admin ? 'Тук учителят пише какво да се поправи или добави в приложението. Отговори и отбележи какво е направено.' : 'Напиши какво да се промени в приложението – нова функция, нещо, което не работи, или изглед (цветове, размери, текстове). Администраторът ще отговори тук.'}</p>
+      <form class="acc-form" data-acc-form="note">
+        <label>За какво е<select id="acc-note-topic">${Object.entries(TOPIC).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+        <label>Забележка<textarea id="acc-note-body" rows="4" maxlength="3000" required placeholder="Напр.: Бутонът „Следваща“ да е по-голям на телефона."></textarea></label>
+        <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Изпрати забележката</button>
+      </form>
+      <h4>Отворени ${open.length ? '<span class="acc-badge">' + open.length + '</span>' : ''}</h4>
+      ${open.length ? open.map(n => noteCard(n, admin)).join('') : '<p class="small muted">Няма отворени забележки ✓</p>'}
+      ${closed.length ? `<details ${!admin && newNoteAnswers().length ? 'open' : ''}><summary class="small">Затворени (${closed.length})</summary>${closed.map(n => noteCard(n, admin)).join('')}</details>` : ''}
+      <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
+    if (!admin && newNoteAnswers().length) sb.rpc('notes_seen').then(({ error }) => { if (!error) { A.notes.forEach(n => { if (n.author === A.user.id) n.author_seen = true; }); paintButton(); } });
+  }
+  async function sendNote() {
+    const body = ($('#acc-note-body')?.value || '').trim(), topic = $('#acc-note-topic')?.value || 'other';
+    if (!body) return say('Напиши забележката.');
+    A.busy = true; draw();
+    const { error } = await sb.from('notes').insert({ topic, body, author_name: A.profile.display_name || A.user.email });
+    A.busy = false;
+    if (error) { say('Забележката не се изпрати: ' + error.message); const t = $('#acc-note-body'); if (t) t.value = body; return; }
+    await loadNotices(); say('Забележката е изпратена ✓', true);
+  }
+  async function answerNote(id, status) {
+    const txt = (dlg.querySelector(`[data-acc-note-answer="${id}"]`)?.value || '').trim();
+    const { error } = await sb.rpc('answer_note', { note_id: id, new_status: status, txt });
+    if (error) return say('Не се записа: ' + error.message);
+    await loadNotices(); say(status === 'open' ? 'Забележката е отворена пак.' : 'Записано. Учителят ще види отговора.', true);
+  }
 
   function askLink(a) { return `<button class="link" data-acc="goto" data-kind="${a.kind}" data-id="${esc(a.item_id)}">Отвори задачата →</button>`; }
   function askVisual(a) { return a.image ? thumb(a.image, a.item_title) : svgThumb(a.snapshot); }
@@ -339,6 +392,7 @@
       ${answered.length ? `<details><summary class="small">Отговорени (${answered.length})</summary>${answered.map(a => askCard(a, true)).join('')}</details>` : ''}
       ${admin ? `<h4>✎ Корекции от учителя ${A.corrNew.length ? '<span class="acc-badge">' + A.corrNew.length + '</span>' : ''}</h4>
         ${A.corrNew.length ? A.corrNew.map(corrCard).join('') + '<div class="acc-row"><button class="btn ghost" data-acc="corr-seen">✓ Видях ги</button></div>' : '<p class="small muted">Няма нови корекции.</p>'}` : ''}
+      ${(admin ? openNotes() : newNoteAnswers()).length ? `<h4>📝 Забележки <span class="acc-badge">${(admin ? openNotes() : newNoteAnswers()).length}</span></h4><div class="acc-row"><button class="btn ghost" data-acc="notes">${admin ? 'Отвори забележките от учителя' : 'Виж отговора на администратора'} →</button></div>` : ''}
       <h4>⚑ Сигнали за грешки ${open.length ? '<span class="acc-badge">' + open.length + '</span>' : ''}</h4>
       ${open.length ? open.map(reportCard).join('') : '<p class="small muted">Няма нови сигнали ✓</p>'}
       ${closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(reportCard).join('')}</details>` : ''}
@@ -592,6 +646,8 @@
     if (a === 'goto') return gotoItem(b.dataset.kind, b.dataset.id);
     if (a === 'inbox') { A.view = 'inbox'; draw(); await loadReports(); if (A.view === 'inbox') draw(); return; }
     if (a === 'students') { A.view = 'students'; return draw(); }
+    if (a === 'notes') { A.view = 'notes'; draw(); await loadNotices(); if (A.view === 'notes') draw(); return; }
+    if (a === 'note-done' || a === 'note-declined' || a === 'note-open') return answerNote(+b.dataset.id, a.slice(5));
     if (a === 'contact') { A.view = 'contact'; return draw(); }
     if (a === 'refresh-students') { A.students = null; return draw(); }
     if (a === 'resolve-fixed' || a === 'resolve-rejected') return resolveReport(+b.dataset.id, a === 'resolve-fixed' ? 'fixed' : 'rejected');
@@ -621,6 +677,7 @@
     const f = ev.target.dataset.accForm;
     if (f === 'fix') return saveFix(false);
     if (f === 'ask') return sendAsk();
+    if (f === 'note') return sendNote();
     if (f === 'contact') {
       const v = { contact_email: $('#acc-contact').value.trim(), notify_stats: $('#acc-nstats').checked, notify_news: $('#acc-nnews').checked };
       if ((v.notify_stats || v.notify_news) && !v.contact_email && isStaffLogin(A.user)) return say('Напиши имейл, на който да идват известията.');
