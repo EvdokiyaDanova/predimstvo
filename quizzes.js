@@ -58,7 +58,7 @@
  function drawExam(s){const e=s.exam,{n,min,need}=examSpec(s);let h;
    if(e.intro){h='<div class="quiz-toolbar"><b>⏱ Пробен изпит · '+s.title.replace('Изпит: ','')+'</b></div><div class="quiz-exam-intro"><h2>Пробен изпит</h2><ul><li><b>'+n+'</b> случайни въпроса</li><li><b>'+min+'</b> минути</li><li>за успех – поне <b>'+need+'</b> верни ('+Math.round(PASS*100)+'%, както на изпита)</li><li>верните отговори се показват <b>накрая</b></li></ul><p class="small">Може да се връщаш към всеки въпрос и да сменяш отговора, докато не предадеш.</p><div class="actions"><button class="btn ghost" data-exam="cancel">Отказ</button><button class="btn primary" data-exam="start">Започни</button></div></div>';}
    else if(e.run){const q=e.qs[e.i],last=e.i===e.qs.length-1,done=e.ans.filter(x=>x.size).length;
-     h='<div class="quiz-toolbar quiz-exam-bar"><b>Въпрос '+(e.i+1)+'/'+e.qs.length+'</b><span class="quiz-timer'+(e.end-Date.now()<60000?' low':'')+'" role="timer" aria-label="Оставащо време">⏱ '+mmss(e.end-Date.now())+'</span><button class="chip" data-exam="quit" aria-label="Прекъсни изпита">✕</button><button class="chip quiz-submit" data-exam="submit">Предай ('+done+'/'+e.qs.length+')</button></div>';
+     h='<div class="quiz-toolbar quiz-exam-bar"><b>Въпрос '+(e.i+1)+'/'+e.qs.length+'</b><span class="quiz-timer'+(e.end-Date.now()<60000?' low':'')+'" role="timer" aria-label="Оставащо време">⏱ '+mmss(e.end-Date.now())+'</span><button class="chip quiz-quit" data-exam="quit" aria-label="Прекъсни изпита">✕</button><button class="chip quiz-submit" data-exam="submit">Предай ('+done+'/'+e.qs.length+')</button></div>';
      h+='<div class="quiz-exam-grid" role="group" aria-label="Въпроси">'+e.qs.map((x,i)=>'<button data-exam="go" data-i="'+i+'" class="'+(i===e.i?'cur ':'')+(e.ans[i].size?'done':'')+'" aria-label="Въпрос '+(i+1)+(e.ans[i].size?', отговорен':'')+'">'+(i+1)+'</button>').join('')+'</div>';
      h+='<div class="quiz-body"><h2>'+esc(q.q)+'</h2>'+mediaHTML(q)+(q.correct.length>1?'<p class="quiz-count many">Верни: '+q.correct.length+' – отбележи всички</p>':'')+answersHTML(q,e.ans[e.i],false)+'</div>';
      h+='<div class="quiz-footer quiz-exam-nav"><button class="btn ghost" data-exam="prev" '+(e.i?'':'disabled')+'>‹ Назад</button>'+(last?'<button class="btn primary" data-exam="submit">Предай изпита</button>':'<button class="btn primary" data-exam="next">Напред ›</button>')+'</div>';}
@@ -95,10 +95,10 @@
  // Обяснение след грешка: текст от explanations.js, иначе верните отговори; плюс бележка от корекция.
  function explain(q,sel,sec){
    const n=q.correct.length,list=q.correct.map(i=>'„'+esc(q.options[i])+'“').join(', '),hit=q.correct.filter(i=>sel.has(i)).length,wrong=[...sel].filter(i=>!q.correct.includes(i)).length;
-   const why=(window.PR_EXPLAIN||{})[q.id];
-   let h='<div class="quiz-explain"><b>Защо?</b> '+(why?esc(why):(n>1?'Верните отговори са: ':'Верният отговор е: ')+list+'.');
+   // След поправка от учител старото обяснение може да противоречи – показваме неговото и новите верни отговори.
+   const fixed=q.correction&&q.correction.note,why=fixed?'':(window.PR_EXPLAIN||{})[q.id];
+   let h='<div class="quiz-explain"><b>Защо?</b> '+(fixed?'✎ <b>'+esc(q.correction.by||'Учител')+':</b> '+esc(q.correction.note)+'<br>'+(n>1?'Верните отговори са: ':'Верният отговор е: ')+list+'.':why?esc(why):(n>1?'Верните отговори са: ':'Верният отговор е: ')+list+'.');
    if(n>1)h+='<br><small>Тук има '+n+' верни отговора. Отбелязал си '+hit+' от тях'+(wrong?' и '+wrong+' грешн'+(wrong>1?'и':'о'):'')+'. Въпросът е верен само когато са отбелязани всички верни и нищо друго.</small>';
-   if(q.correction?.note)h+='<br><small>Бележка от '+esc(q.correction.by||'учител')+': '+esc(q.correction.note)+'</small>';
    if(window.PRTheory)h+='<button class="quiz-theory" data-theory="'+PRTheory.topicFor(q,sec)+'">📖 Прочети теорията по темата</button>';
    return h+'</div>';
  }

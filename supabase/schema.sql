@@ -241,3 +241,54 @@ language sql security definer set search_path = public as $$
   update public.notes set author_seen = true where author = auth.uid() and not author_seen
 $$;
 revoke execute on function public.notes_seen() from anon;
+
+-- 9. Сигурност: имена от профила, лични данни, права ------------------------
+-- Името на автора не се взима от браузъра, а от профила (не може да се подправи).
+create or replace function public.fill_author_name() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare nm text := coalesce((select nullif(display_name, '') from public.profiles where id = auth.uid()), '');
+begin
+  if auth.uid() is null then return new; end if;
+  return jsonb_populate_record(new, jsonb_build_object(tg_argv[0], nm));
+end $$;
+drop trigger if exists corrections_author_name on public.corrections;
+create trigger corrections_author_name before insert on public.corrections for each row execute function public.fill_author_name('author_name');
+drop trigger if exists reports_author_name on public.reports;
+create trigger reports_author_name before insert on public.reports for each row execute function public.fill_author_name('author_name');
+drop trigger if exists reports_resolved_by on public.reports;
+create trigger reports_resolved_by before update on public.reports for each row execute function public.fill_author_name('resolved_by');
+drop trigger if exists notes_author_name on public.notes;
+create trigger notes_author_name before insert on public.notes for each row execute function public.fill_author_name('author_name');
+drop trigger if exists asks_user_name on public.asks;
+create trigger asks_user_name before insert on public.asks for each row execute function public.fill_author_name('user_name');
+
+-- Сигнал се затваря само от администратора (учителят само го изпраща).
+drop policy if exists "reports: staff resolve" on public.reports;
+drop policy if exists "reports: admin resolve" on public.reports;
+create policy "reports: admin resolve" on public.reports for update
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+-- Имейлът за известия е личен: учителят вижда само имена и роли.
+revoke select on public.profiles from authenticated, anon;
+grant select (id, display_name, role, created_at, seen_at) on public.profiles to authenticated;
+create or replace function public.my_contact() returns table (contact_email text, notify_stats boolean, notify_news boolean)
+language sql stable security definer set search_path = public as $$
+  select contact_email, notify_stats, notify_news from public.profiles where id = auth.uid()
+$$;
+create or replace function public.admin_profiles() returns table (id uuid, display_name text, role text, created_at timestamptz, contact_email text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'admin' then raise exception 'Само администраторът вижда имейлите'; end if;
+  return query select p.id, p.display_name, p.role, p.created_at, p.contact_email from public.profiles p order by p.created_at;
+end $$;
+
+-- Функциите са само за влезли потребители (по подразбиране и PUBLIC може да ги вика).
+revoke execute on function public.set_role(uuid, text) from public;
+revoke execute on function public.answer_ask(bigint, text) from public;
+revoke execute on function public.asks_seen() from public;
+revoke execute on function public.answer_note(bigint, text, text) from public;
+revoke execute on function public.notes_seen() from public;
+revoke execute on function public.my_contact() from public;
+revoke execute on function public.admin_profiles() from public;
+grant execute on function public.set_role(uuid, text), public.answer_ask(bigint, text), public.asks_seen(),
+  public.answer_note(bigint, text, text), public.notes_seen(), public.my_contact(), public.admin_profiles() to authenticated;

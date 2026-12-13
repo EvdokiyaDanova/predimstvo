@@ -40,3 +40,4 @@
 .quiz-main-bar{overflow-x:auto;scrollbar-width:none}.quiz-main-bar>b{display:none}
 .quiz-main-bar{gap:3px}.quiz-main-bar .chip{padding:6px 5px}
 .quiz-exam-nav{flex-direction:row!important;align-items:stretch}.quiz-exam-nav .btn{flex:1 1 0;height:auto}.quiz-exam-grid{flex-direction:row!important;align-items:center}.quiz-exam-grid button{width:auto!important;flex:0 0 auto!important}.quiz-exam-grid.result{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;overflow:auto;min-height:0}.quiz-exam-grid.result button{width:100%!important}
+.quiz-exam-bar .quiz-quit{min-width:44px;min-height:44px}

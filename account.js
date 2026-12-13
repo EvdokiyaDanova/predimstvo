@@ -11,7 +11,7 @@
   const ROLE = { student: 'Курсист', teacher: 'Учител', admin: 'Администратор' };
   const configured = !!(cfg.url && cfg.anonKey && window.supabase);
   const sb = configured ? window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
-  const A = { user: null, profile: null, view: 'main', msg: '', busy: false, kind: 'worksheet', item: '1', questions: null, reports: [], asks: [], notes: [], corrNew: [], students: null, student: null };
+  const A = { user: null, profile: null, view: 'main', msg: '', busy: false, kind: 'worksheet', item: '1', questions: null, reports: [], asks: [], notes: [], corrNew: [], students: null, student: null, drafts: {}, filter: 'all', parent: null, stuSort: 'act' };
   const itemName = (kind, id) => kind === 'worksheet' ? 'Кръстовище ' + id : 'Въпрос № ' + id;
   const openReports = () => A.reports.filter(r => r.status === 'open');
 
@@ -72,7 +72,21 @@
     .acc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.acc-head h3{margin:0 0 10px}
     .acc-out{flex:none;border:1.5px solid var(--sign-red,#c22);color:var(--sign-red,#c22);background:transparent;border-radius:999px;padding:5px 12px;font:700 13px inherit;cursor:pointer}.acc-out:hover{background:var(--bad-bg,#fdecec)}
     .acc-task{margin:0 0 4px;font-size:15px}
-    .acc-good{color:var(--go,#1a7f37);font-weight:700}.acc-bad{color:var(--sign-red,#c22);font-weight:700}
+    .acc-good{color:var(--go,#1a7f37);font-weight:700}
+    .acc-dlg .acc-msg[role=status]{position:sticky;top:-2px;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+    .acc-out{min-height:40px}
+    .acc-dlg details>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer}
+    .acc-more{margin-top:4px;border-top:1px solid var(--line,#ccd)}.acc-more>summary{font-weight:700}
+    .acc-filters{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;position:sticky;top:-2px;background:var(--surface,#fff);z-index:2}
+    .acc-filters button{flex:none;min-height:40px;border:1.5px solid var(--line,#ccd);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#111);padding:4px 12px;font:600 13px inherit;cursor:pointer}
+    .acc-filters button[aria-pressed=true]{background:var(--ink,#111);color:var(--bg,#fff);border-color:var(--ink,#111)}
+    .acc-wait{font-size:12px;font-weight:700;color:#8a4b00;background:#fff3d6;border-radius:999px;padding:1px 8px;white-space:nowrap}
+    .acc-card .acc-actions{display:flex;gap:6px;flex-wrap:wrap}.acc-card .acc-actions .btn{flex:1 1 auto;min-height:44px;height:auto;font-size:14px}
+    .acc-search{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.acc-search input{flex:1 1 180px;min-height:44px;font:15px inherit;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line,#ccd);background:var(--surface,#fff);color:var(--ink,#111)}
+    .acc-search button{min-height:44px}
+    .acc-sub{margin:12px 0 4px;font:700 12px inherit;letter-spacing:.05em;text-transform:uppercase;opacity:.65}
+    .acc-return{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:30;display:flex;gap:2px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-radius:999px;overflow:hidden}
+    .acc-return[hidden]{display:none}.acc-return button{border:0;background:var(--ink,#1d232b);color:#fff;font:700 14px inherit;min-height:46px;padding:0 16px;cursor:pointer}.acc-return button+button{padding:0 14px;opacity:.85}.acc-bad{color:var(--sign-red,#c22);font-weight:700}
   </style>`);
 
   /* ---------- UI ---------- */
@@ -85,7 +99,7 @@
   function paintButton() {
     const n = A.user ? noticeCount() : 0;
     const icon = '<span class="acc-ava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7.2 8.5-7.2s7.9 2.6 8.5 7.2z"/></svg></span>';
-    const label = A.profile ? `<span class="acc-name">${esc(A.profile.display_name || 'Профил')}<small>${isStaff() ? ROLE[A.profile.role] : 'Моят профил'}</small></span>` : '<span class="acc-name">Вход</span>';
+    const label = A.profile ? `<span class="acc-name">${esc(A.profile.display_name || 'Профил')}${isStaff() ? (A.profile.display_name && A.profile.display_name !== ROLE[A.profile.role] ? '<small>' + ROLE[A.profile.role] + '</small>' : '') : '<small>Моят профил</small>'}</span>` : '<span class="acc-name">Вход</span>';
     btn.innerHTML = icon + label + (n ? ' <span class="acc-badge" aria-label="' + n + ' нови известия">🔔 ' + n + '</span>' : '');
     btn.title = n ? n + ' нови известия' : 'Профил';
   }
@@ -93,7 +107,18 @@
   const msg = () => A.msg ? `<p class="acc-msg ${A.msgOk ? 'ok' : ''}" role="status">${esc(A.msg)}</p>` : '';
   const say = (t, ok) => { A.msg = t; A.msgOk = !!ok; draw(); };
 
+  // Написаното в полетата се пази при всяко пречертаване, а позицията в списъка остава.
+  function saveDrafts() { dlg.querySelectorAll('[data-draft]').forEach(el => { A.drafts[el.dataset.draft] = el.value; }); }
+  function restoreDrafts() { dlg.querySelectorAll('[data-draft]').forEach(el => { const v = A.drafts[el.dataset.draft]; if (v != null && !el.value) el.value = v; }); }
+  function clearDraft(key) { delete A.drafts[key]; const el = dlg.querySelector(`[data-draft="${key}"]`); if (el) el.value = ''; }
   function draw() {
+    saveDrafts();
+    const same = A.lastView === A.view && dlg.open, top = dlg.scrollTop;
+    render(); restoreDrafts(); afterRender();
+    if (same) dlg.scrollTop = top;
+    A.lastView = A.view;
+  }
+  function render() {
     dlg.classList.remove('wide');
     if (!configured) {
       dlg.innerHTML = `<h3>Профил</h3><p>Профилите още не са включени. Резултатите се пазят само на това устройство.</p><div class="actions"><button class="btn primary" data-acc="close">Добре</button></div>`;
@@ -105,10 +130,10 @@
     if (A.view === 'history' && isStaff()) return drawHistory();
     if (A.view === 'ask' && A.ask) return drawAsk();
     if (A.view === 'myasks') return drawMyAsks();
-    if (A.view === 'inbox' && isStaff()) return drawInbox();
+    if ((A.view === 'queue' || A.view === 'inbox' || A.view === 'asks' || A.view === 'myreports') && isStaff()) return drawQueue();
     if (A.view === 'students' && isStaff()) return drawStudents();
     if (A.view === 'notes' && isStaff()) return drawNotes();
-    if (A.view === 'contact') { dlg.innerHTML = `<h3>✉ Имейл за известия</h3>${msg()}<p class="small">${isStaff() ? 'Напиши имейл, ако искаш да получаваш известия за сигнали и статистика за курсистите.' : 'По желание.'}</p>${contactForm(A.profile || {})}<div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`; return; }
+    if (A.view === 'contact') { dlg.innerHTML = `<h3>✉ Имейл за известия</h3>${msg()}<p class="small">${isStaff() ? 'Напиши имейл, ако искаш да получаваш известия за сигнали и статистика за курсистите.' : 'По желание.'}</p>${contactForm(A.profile || {})}<div class="actions"><button class="btn ghost" data-acc="back">← Назад</button></div>`; return; }
     const p = A.profile || {};
     if (isStaff()) return drawStaffMenu(p);
     dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>
@@ -129,23 +154,32 @@
         <label class="acc-opt"><input type="checkbox" id="acc-nnews" ${p.notify_news ? 'checked' : ''}> <span>Искам информационни имейли за приложението</span></label>
         <button class="btn ghost" type="submit">Запази</button></form>`;
   }
-  // Меню за учител и администратор – само служебните действия.
+  // Меню за учител и администратор: най-честите действия горе, останалото в „Още“.
+  function currentItemName() {
+    const cur = window.PRQuiz?.current?.();
+    if (cur && cur.q) return 'Въпрос № ' + cur.q.id;
+    return window.PriorityTrainer?.currentTitle?.() || '';
+  }
   function drawStaffMenu(p) {
-    const n = noticeCount(), admin = p.role === 'admin';
-    dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role]}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>${msg()}
+    const admin = p.role === 'admin', asks = openAsks().length, cur = currentItemName();
+    const badge = (n, t) => n ? ` <span class="acc-badge">${n}${t ? ' ' + t : ''}</span>` : '';
+    const fixBtn = `<button class="btn ghost" data-acc="new-report">✎ Поправи отговора<small>${cur ? 'на отворената задача: <b>' + esc(cur) + '</b>' : 'Отвори задача или въпрос и натисни ✎ до него'}</small></button>`;
+    const myOpen = A.reports.filter(r => r.status === 'open' && r.author === A.user.id).length;
+    dlg.innerHTML = `<div class="acc-head"><h3>${p.display_name && p.display_name !== ROLE[p.role] ? esc(p.display_name) + ' ' : ''}<span class="acc-pill">${ROLE[p.role]}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>${msg()}
       <div class="acc-menu">
-        <p class="acc-sec">Входящи</p>
-        <button class="btn ${n ? 'primary' : 'ghost'}" data-acc="inbox">🔔 Известия${n ? ' <span class="acc-badge">' + n + ' нови</span>' : ''}<small>Въпроси от курсистите (отговаряш тук)${admin ? ', корекции от учителя' : ''} и сигнали за грешки</small></button>
-        <button class="btn ${notesCount() ? 'primary' : 'ghost'}" data-acc="notes">📝 ${admin ? 'Забележки от учителя' : 'Забележки към администратора'}${notesCount() ? ' <span class="acc-badge">' + notesCount() + ' ' + (admin ? 'нови' : 'нов отговор') + '</span>' : ''}<small>${admin ? 'Какво учителят иска да се промени в приложението' : 'Пиши какво да се промени във функциите или изгледа'}</small></button>
-        <p class="acc-sec">Задачи и отговори</p>
-        <button class="btn ghost" data-acc="new-report">✎ Поправи отговора на отворената задача<small>Верен ред на кръстовище или верен отговор на въпрос · или само сигнал</small></button>
-        <button class="btn ghost" data-acc="history">📜 История на корекциите<small>Кой, кога и какво е поправил</small></button>
-        <p class="acc-sec">Курсисти и профил</p>
-        <button class="btn ghost" data-acc="students">📊 Напредък на курсистите<small>Времена, решени кръстовища и тестове</small></button>
-        <button class="btn ghost" data-acc="contact">✉ Имейл за известия${p.contact_email ? ' <span class="small muted">(' + esc(p.contact_email) + ')</span>' : ''}</button>
-        ${admin ? '<button class="btn ghost" data-acc="roles">👥 Роли на потребителите<small>Кой е курсист, учител или администратор</small></button>' : ''}
+        ${admin
+          ? `<button class="btn ${noticeCount() ? 'primary' : 'ghost'}" data-acc="queue">📥 За преглед${badge(noticeCount())}<small>Въпроси от курсисти · сигнали · поправки на учителя · забележки</small></button>`
+          : `<button class="btn ${asks ? 'primary' : 'ghost'}" data-acc="asks">💬 Отговори на курсистите${badge(asks, 'чакат')}<small>Въпроси за задачи – отговаряш тук</small></button>`}
+        <button class="btn ghost" data-acc="students">👥 Курсисти<small>Търси по име · кръстовища, тестове и пробни изпити</small></button>
+        ${admin ? '<button class="btn ghost" data-acc="roles">🔑 Роли<small>Кой е курсист, учител или администратор</small></button>' : ''}
+        ${fixBtn}
       </div>
-      <p class="small muted">Бърз път: бутонът <b>✎ Поправи</b> горе до всяка задача и въпрос.</p>
+      <details class="acc-more" ${!admin && notesCount() ? 'open' : ''}><summary>Още${!admin && notesCount() ? badge(notesCount(), 'нов отговор') : ''}</summary><div class="acc-menu">
+        ${admin ? '' : `<button class="btn ${notesCount() ? 'primary' : 'ghost'}" data-acc="notes">📝 Писма до администратора${badge(notesCount(), 'нов отговор')}<small>Какво да се промени в приложението – функции или изглед</small></button>
+        <button class="btn ghost" data-acc="myreports">⚑ Сигнали за грешки<small>${myOpen ? myOpen + ' чакат администратора' : 'Изпратените сигнали и какво е направено'}</small></button>`}
+        <button class="btn ghost" data-acc="history">📜 История на корекциите<small>Кой, кога и какво е поправил</small></button>
+        <button class="btn ghost" data-acc="contact">✉ Имейл за известия${p.contact_email ? '<small>' + esc(p.contact_email) + '</small>' : ''}</button>
+      </div></details>
       <div class="actions"><button class="btn primary" data-acc="close">Затвори</button></div>`;
   }
 
@@ -224,6 +258,7 @@
       else body += `${thumb(q.image, 'Илюстрация към въпроса')}<p><b>${esc(q.q)}</b></p>
         <p class="small">Отметни <b>верните</b> отговори:</p>
         <div class="acc-form">${q.options.map((o, i) => `<label class="acc-opt"><input type="checkbox" name="acc-correct" value="${i}" ${(A.draft?.correct ?? q.correct).includes(i) ? 'checked' : ''}> <span>${esc(o)}${(q._origCorrect || []).includes(i) ? ' <span class="small muted">(верен по ИААА)</span>' : ''}${i >= q._origOptions.length ? ' <span class="small muted">(добавен от учител)</span>' : ''}</span></label>`).join('')}</div>
+        ${(window.PR_EXPLAIN || {})[q.id] && !q.correction ? `<p class="small">Сега курсистите виждат обяснение: <i>${esc(window.PR_EXPLAIN[q.id])}</i><br><span class="muted">След поправката вместо него ще виждат твоето обяснение.</span></p>` : ''}
         <label>Верният отговор липсва? Напиши го тук (по желание)<input id="acc-added" maxlength="300" placeholder="текст на верния отговор" value="${esc(A.draft?.added || '')}"></label>`;
     }
     const hist = historyFor(A.kind, A.kind === 'worksheet' ? A.item : String(A.item).replace(/\D/g, ''));
@@ -234,7 +269,7 @@
         <div class="acc-row"><button class="btn ghost" type="button" data-acc="only-report">Не знам верния – само сигнал</button>${hist.length ? '<button class="btn ghost" type="button" data-acc="revert">Върни оригинала</button>' : ''}</div>
       </form>
       <h3 style="margin-top:14px;font-size:15px">История на корекциите</h3>${histList(hist)}
-      <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
+      <div class="actions"><button class="btn ghost" data-acc="back">← Назад</button></div>`;
     if (A.kind === 'question' && !A.questions) loadQuestions().then(draw).catch(() => say('Въпросите не се заредиха.'));
   }
 
@@ -305,7 +340,7 @@
     await refreshCorrections(false);
     if (A.fromReport) { await sb.from('reports').update({ status: 'fixed', answer: 'Коригирано: ' + f.note, resolved_by: A.profile.display_name || A.user.email, resolved_at: new Date().toISOString() }).eq('id', A.fromReport); A.fromReport = null; await loadNotices(); }
     // Прилагаме веднага: въпросите се преизчисляват на място, кръстовищата – с презареждане на задачата.
-    if (A.kind === 'question') { A.questions = null; window.PRQuiz?.reapply?.(); await loadQuestions(); say('Поправено ✓ Курсистите виждат новия верен отговор и обяснението.', true); }
+    if (A.kind === 'question') { A.questions = null; window.PRQuiz?.reapply?.(); await loadQuestions(); if (A.parent && A.parent !== 'close') { A.view = A.parent; A.parent = null; } say('Поправено ✓ Курсистите виждат новия верен отговор и обяснението.', true); }
     else { sessionStorage.setItem('pr-after-fix', 'Поправено ✓ Курсистите виждат новия ред и обяснението.'); location.hash = 'k=' + f.id; location.reload(); }
   }
 
@@ -345,18 +380,18 @@
   const openNotes = () => A.notes.filter(n => n.status === 'open');
   const newNoteAnswers = () => A.notes.filter(n => n.author === A.user?.id && !n.author_seen);
   const notesCount = () => !isStaff() ? 0 : A.profile.role === 'admin' ? openNotes().length : newNoteAnswers().length;
-  const noticeCount = () => isStaff() ? openReports().length + openAsks().length + A.corrNew.length + notesCount() : newAnswers().length;
+  const noticeCount = () => !isStaff() ? newAnswers().length : A.profile.role === 'admin' ? openReports().length + openAsks().length + A.corrNew.length + openNotes().length : openAsks().length + newNoteAnswers().length;
 
   /* ---- Забележки: учител → администратор (функционалност, изглед) ---- */
   const TOPIC = { feature: '⚙️ Функционалност', design: '🎨 Изглед', other: '💡 Друго' };
   const NOTE_STATUS = { open: 'Чака', done: '✓ Направено', declined: '✕ Няма да се прави' };
   function noteCard(n, admin) {
     const open = n.status === 'open';
-    return `<div class="acc-card ${open || (n.author === A.user.id && !n.author_seen) ? 'open' : ''}">
-      <div><b>${TOPIC[n.topic] || TOPIC.other}</b> · <span class="small muted">${esc(n.author_name || '—')}, ${new Date(n.created_at).toLocaleString('bg-BG',{dateStyle:'short',timeStyle:'short'})}</span></div>
+    return `<div class="acc-card ${open || (n.author === A.user.id && !n.author_seen) ? 'open' : ''}" data-card="note-${n.id}">
+      <div><b>${TOPIC[n.topic] || TOPIC.other}</b> · <span class="small muted">${esc(n.author_name || '—')}, ${when(n.created_at)}</span>${open ? ' ' + waitTag(n.created_at) : ''}</div>
       <div style="white-space:pre-wrap">${esc(n.body)}</div>
       ${n.answered_at ? `<div class="acc-answer"><b>${NOTE_STATUS[n.status]}</b> · ${esc(n.answered_by || 'Администратор')}, ${new Date(n.answered_at).toLocaleDateString('bg-BG')}${n.answer ? `<div style="white-space:pre-wrap">${esc(n.answer)}</div>` : ''}</div>` : ''}
-      ${admin ? `<textarea data-acc-note-answer="${n.id}" rows="2" maxlength="2000" placeholder="${open ? 'Отговор към учителя (по желание)' : 'Нов отговор (по желание)'}"></textarea>
+      ${admin ? `<textarea data-acc-note-answer="${n.id}" data-draft="nans-${n.id}" rows="2" maxlength="2000" placeholder="${open ? 'Отговор към учителя (по желание)' : 'Нов отговор (по желание)'}"></textarea>
       <div class="acc-row">${open ? '' : `<button class="btn ghost" data-acc="note-open" data-id="${n.id}">↺ Отвори пак</button>`}<button class="btn ${open ? 'primary' : 'ghost'}" data-acc="note-done" data-id="${n.id}">✓ Направено</button><button class="btn ghost" data-acc="note-declined" data-id="${n.id}">✕ Няма да се прави</button></div>`
         : open ? '<div class="small muted">Чака администратора.</div>' : ''}
     </div>`;
@@ -370,13 +405,13 @@
       ${fresh.length ? `<h4>🔔 Нов отговор от администратора <span class="acc-badge">${fresh.length}</span></h4>${fresh.map(n => noteCard(n, admin)).join('')}` : ''}
       ${admin ? '<details class="acc-newnote"><summary>➕ Нова забележка</summary>' : ''}<form class="acc-form" data-acc-form="note">
         <label>За какво е<select id="acc-note-topic">${Object.entries(TOPIC).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-        <label>Забележка<textarea id="acc-note-body" rows="4" maxlength="3000" required placeholder="Напр.: Бутонът „Следваща“ да е по-голям на телефона."></textarea></label>
+        <label>Забележка<textarea id="acc-note-body" data-draft="note-body" rows="4" maxlength="3000" required placeholder="Напр.: Бутонът „Следваща“ да е по-голям на телефона."></textarea></label>
         <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Изпрати забележката</button>
       </form>${admin ? '</details>' : ''}
       <h4>Отворени ${open.length ? '<span class="acc-badge">' + open.length + '</span>' : ''}</h4>
       ${open.length ? open.map(n => noteCard(n, admin)).join('') : '<p class="small muted">Няма отворени забележки ✓</p>'}
       ${closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(n => noteCard(n, admin)).join('')}</details>` : ''}
-      <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
+      <div class="actions"><button class="btn ghost" data-acc="back">← Назад</button></div>`;
     if (!admin && newNoteAnswers().length) sb.rpc('notes_seen').then(({ error }) => { if (!error) { A.notes.forEach(n => { if (n.author === A.user.id) n.author_seen = true; }); paintButton(); } });
   }
   async function sendNote() {
@@ -386,72 +421,106 @@
     const { error } = await sb.from('notes').insert({ topic, body, author_name: A.profile.display_name || A.user.email });
     A.busy = false;
     if (error) { say('Забележката не се изпрати: ' + error.message); const t = $('#acc-note-body'); if (t) t.value = body; return; }
-    await loadNotices(); say('Забележката е изпратена ✓', true);
+    clearDraft('note-body'); await loadNotices(); say('Забележката е изпратена ✓', true);
   }
   async function answerNote(id, status) {
     const txt = (dlg.querySelector(`[data-acc-note-answer="${id}"]`)?.value || '').trim();
     const { error } = await sb.rpc('answer_note', { note_id: id, new_status: status, txt });
     if (error) return say('Не се записа: ' + error.message);
-    await loadNotices(); say(status === 'open' ? 'Забележката е отворена пак.' : 'Записано. Учителят ще види отговора.', true);
+    clearDraft('nans-' + id); await loadNotices(); say(status === 'open' ? 'Забележката е отворена пак.' : 'Записано. Учителят ще види отговора.', true);
   }
 
-  function askLink(a) { return `<button class="link" data-acc="goto" data-kind="${a.kind}" data-id="${esc(a.item_id)}">Отвори задачата →</button>`; }
+  const when = d => new Date(d).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' });
+  const byOld = (x, y) => String(x.created_at).localeCompare(String(y.created_at));
+  function waitTag(d) {
+    const h = (Date.now() - new Date(d)) / 36e5;
+    const t = h < 1 ? 'току-що' : h < 24 ? 'чака ' + Math.floor(h) + ' ч' : 'чака ' + Math.floor(h / 24) + (Math.floor(h / 24) === 1 ? ' ден' : ' дни');
+    return `<span class="acc-wait">${t}</span>`;
+  }
+  function askLink(a, card) { return `<button class="link" data-acc="goto" data-kind="${a.kind}" data-id="${esc(a.item_id)}" data-card="${card || ''}">Отвори задачата →</button>`; }
+  const viewBtn = (x, card) => `<button class="btn ghost" data-acc="goto" data-kind="${x.kind}" data-id="${esc(x.item_id)}" data-card="${card}">👁 Виж задачата</button>`;
+  const fixFor = (x, extra) => `<button class="btn ghost" data-acc="fix-item" data-kind="${x.kind}" data-id="${esc(x.item_id)}" ${extra || ''}>✎ Поправи отговора</button>`;
   function askVisual(a) { return a.image ? thumb(a.image, a.item_title) : svgThumb(a.snapshot); }
   function askCard(a, staff) {
-    return `<div class="acc-card ${a.answered_at ? '' : 'open'}">
-      <div class="acc-ask-head">${askVisual(a)}<div><b>${esc(a.item_title || itemName(a.kind, a.item_id))}</b><br>${askLink(a)}</div></div>
-      <div class="small muted">${staff ? esc(a.user_name || 'Курсист') + ', ' : ''}${new Date(a.created_at).toLocaleString('bg-BG')}</div>
+    const card = 'ask-' + a.id;
+    return `<div class="acc-card ${a.answered_at ? '' : 'open'}" data-card="${card}">
+      <div class="acc-ask-head">${askVisual(a)}<div><b>${esc(a.item_title || itemName(a.kind, a.item_id))}</b>${staff ? '' : '<br>' + askLink(a, card)}</div></div>
+      <div class="small muted">${staff ? '<b>' + esc(a.user_name || 'Курсист') + '</b> · ' : ''}${when(a.created_at)} ${staff && !a.answered_at ? waitTag(a.created_at) : ''}</div>
       <div>❓ ${esc(a.body)}</div>
-      ${a.answered_at ? `<div class="acc-answer">💬 <b>${esc(a.answered_by || 'Учител')}:</b> ${esc(a.answer)}</div>`
-        : staff ? `<textarea data-acc-reply="${a.id}" rows="3" maxlength="2000" placeholder="Твоят отговор към курсиста"></textarea><div class="acc-row"><button class="btn primary" data-acc="reply" data-id="${a.id}">Изпрати отговора</button></div>`
+      ${a.answered_at ? `<div class="acc-answer">💬 <b>${esc(a.answered_by || 'Учител')}:</b> ${esc(a.answer)}</div>${staff ? `<div class="acc-actions">${viewBtn(a, card)}</div>` : ''}`
+        : staff ? `<textarea data-acc-reply="${a.id}" data-draft="reply-${a.id}" rows="3" maxlength="2000" placeholder="Твоят отговор към ${esc(a.user_name || 'курсиста')}"></textarea>
+          <div class="acc-actions"><button class="btn primary" data-acc="reply" data-id="${a.id}">Изпрати отговора</button></div>
+          <div class="acc-actions">${viewBtn(a, card)}${fixFor(a)}</div>`
         : '<div class="small muted">Чака отговор от учителя.</div>'}
     </div>`;
   }
 
   function reportCard(r) {
-    const closed = r.status !== 'open';
-    return `<div class="acc-card ${closed ? '' : 'open'}">
-      <div><b>${esc(itemName(r.kind, r.item_id))}</b> · <span class="small muted">${esc(r.author_name || '—')}, ${new Date(r.created_at).toLocaleString('bg-BG')}</span> ${askLink(r)}</div>
+    const closed = r.status !== 'open', admin = A.profile.role === 'admin', card = 'rep-' + r.id;
+    return `<div class="acc-card ${closed ? '' : 'open'}" data-card="${card}">
+      <div><b>${esc(itemName(r.kind, r.item_id))}</b> · <span class="small muted">${esc(r.author_name || '—')}, ${when(r.created_at)}</span> ${!closed ? waitTag(r.created_at) : ''}</div>
       <div>${esc(r.note)}</div>
-      ${closed ? `<div class="small"><b>${r.status === 'fixed' ? '✓ Оправено' : '✕ Отхвърлено'}</b> от ${esc(r.resolved_by || '—')}${r.resolved_at ? ', ' + new Date(r.resolved_at).toLocaleDateString('bg-BG') : ''}${r.answer ? ' – ' + esc(r.answer) : ''}</div>`
-        : `<textarea data-acc-answer="${r.id}" rows="2" maxlength="600" placeholder="Отговор (по желание)"></textarea>
-      <div class="acc-row"><button class="btn primary" data-acc="goto-fix" data-id="${r.id}">Поправи отговора</button><button class="btn ghost" data-acc="resolve-fixed" data-id="${r.id}">✓ Оправено</button><button class="btn ghost" data-acc="resolve-rejected" data-id="${r.id}">✕ Не е грешка</button></div>`}
+      ${closed ? `<div class="small"><b>${r.status === 'fixed' ? '✓ Оправено' : '✕ Не е грешка'}</b> · ${esc(r.resolved_by || '—')}${r.resolved_at ? ', ' + new Date(r.resolved_at).toLocaleDateString('bg-BG') : ''}${r.answer ? ' – ' + esc(r.answer) : ''}</div><div class="acc-actions">${viewBtn(r, card)}</div>`
+        : admin ? `<textarea data-acc-answer="${r.id}" data-draft="rep-${r.id}" rows="2" maxlength="600" placeholder="Отговор към учителя (по желание)"></textarea>
+      <div class="acc-actions"><button class="btn primary" data-acc="goto-fix" data-id="${r.id}">✎ Поправи отговора</button>${viewBtn(r, card)}</div>
+      <div class="acc-actions"><button class="btn ghost" data-acc="resolve-fixed" data-id="${r.id}">✓ Оправено</button><button class="btn ghost" data-acc="resolve-rejected" data-id="${r.id}">✕ Не е грешка</button></div>`
+        : `<div class="small muted">Чака администратора.</div><div class="acc-actions">${viewBtn(r, card)}</div>`}
     </div>`;
   }
   function corrCard(r) {
-    return `<div class="acc-card open"><div><b>${esc(itemName(r.kind, r.item_id))}</b> · <span class="small muted">${esc(r.author_name || '—')}, ${new Date(r.created_at).toLocaleString('bg-BG')}</span> ${askLink(r)}</div>
-      <div>✎ ${esc(corrText(r))}</div>${r.note ? `<div class="small">Обяснение: ${esc(r.note)}</div>` : ''}</div>`;
+    const card = 'corr-' + r.kind + r.item_id + r.created_at;
+    return `<div class="acc-card open" data-card="${esc(card)}"><div><b>${esc(itemName(r.kind, r.item_id))}</b> · <span class="small muted">${esc(r.author_name || '—')}, ${when(r.created_at)}</span></div>
+      <div>✎ ${esc(corrText(r))}</div>${r.note ? `<div class="small">Обяснение: ${esc(r.note)}</div>` : ''}<div class="acc-actions">${viewBtn(r, esc(card))}${fixFor(r)}</div></div>`;
   }
-  function drawInbox() {
-    const asks = openAsks(), answered = A.asks.filter(a => a.answered_at).slice(0, 40);
-    const open = openReports(), closed = A.reports.filter(r => r.status !== 'open').slice(0, 30);
+  // Една опашка: за учителя – въпросите на курсистите (или сигналите му); за администратора – всичко с филтри.
+  function drawQueue() {
     const admin = A.profile.role === 'admin';
+    if (A.view === 'inbox') A.view = admin ? 'queue' : 'asks';
+    if (A.view === 'queue' && !admin) A.view = 'asks';
     const err = A.asksError || A.reportsError;
-    dlg.innerHTML = `<h3>🔔 Известия</h3>${msg()}
-      ${err ? `<p class="acc-msg">Известията не се заредиха: ${esc(err)}. Пусни отново supabase/schema.sql в Supabase → SQL Editor.</p>` : ''}
-      <h4>💬 Въпроси от курсисти ${asks.length ? '<span class="acc-badge">' + asks.length + '</span>' : ''}</h4>
-      ${asks.length ? asks.map(a => askCard(a, true)).join('') : '<p class="small muted">Няма въпроси без отговор ✓</p>'}
-      ${answered.length ? `<details><summary class="small">Отговорени (${answered.length})</summary>${answered.map(a => askCard(a, true)).join('')}</details>` : ''}
-      ${admin ? `<h4>✎ Корекции от учителя ${A.corrNew.length ? '<span class="acc-badge">' + A.corrNew.length + '</span>' : ''}</h4>
-        ${A.corrNew.length ? A.corrNew.map(corrCard).join('') + '<div class="acc-row"><button class="btn ghost" data-acc="corr-seen">✓ Видях ги</button></div>' : '<p class="small muted">Няма нови корекции.</p>'}` : ''}
-      ${(admin ? openNotes() : newNoteAnswers()).length ? `<h4>📝 Забележки <span class="acc-badge">${(admin ? openNotes() : newNoteAnswers()).length}</span></h4><div class="acc-row"><button class="btn ghost" data-acc="notes">${admin ? 'Отвори забележките от учителя' : 'Виж отговора на администратора'} →</button></div>` : ''}
-      <h4>⚑ Сигнали за грешки ${open.length ? '<span class="acc-badge">' + open.length + '</span>' : ''}</h4>
-      ${open.length ? open.map(reportCard).join('') : '<p class="small muted">Няма нови сигнали ✓</p>'}
-      ${closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(reportCard).join('')}</details>` : ''}
-      <div class="actions"><button class="btn ghost" data-acc="history">📜 История на корекциите</button><button class="btn ghost" data-acc="back">Назад</button></div>`;
+    const errHtml = err ? `<p class="acc-msg">Не се заредиха: ${esc(err)}. Пусни отново supabase/schema.sql в Supabase → SQL Editor.</p>` : '';
+    const asks = openAsks().slice().sort(byOld), answered = A.asks.filter(a => a.answered_at).slice(0, 40);
+    const open = openReports().slice().sort(byOld), closed = A.reports.filter(r => r.status !== 'open').slice(0, 30);
+    const back = '<div class="actions"><button class="btn ghost" data-acc="back">← Меню</button></div>';
+    const askSec = (head) => `${head ? `<p class="acc-sub">💬 Въпроси от курсисти (${asks.length})</p>` : ''}${asks.length ? asks.map(a => askCard(a, true)).join('') : '<p class="small muted">Няма въпроси без отговор ✓</p>'}
+      ${answered.length ? `<details><summary class="small">Отговорени (${answered.length})</summary>${answered.map(a => askCard(a, true)).join('')}</details>` : ''}`;
+    if (A.view === 'asks') {
+      dlg.classList.add('wide');
+      dlg.innerHTML = `<h3>💬 Въпроси от курсистите</h3>${msg()}${errHtml}<p class="small muted">Най-старият въпрос е най-горе. Отговорът стига до курсиста като известие.</p>${askSec(false)}${back}`;
+      return;
+    }
+    if (A.view === 'myreports') {
+      dlg.innerHTML = `<h3>⚑ Сигнали за грешки</h3>${msg()}${errHtml}<p class="small muted">Сигналите отиват при администратора. Изпраща се с ✎ до задачата → „Не знам верния – само сигнал“.</p>
+        <p class="acc-sub">Чакат администратора (${open.length})</p>${open.length ? open.map(reportCard).join('') : '<p class="small muted">Няма чакащи ✓</p>'}
+        ${closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(reportCard).join('')}</details>` : ''}${back}`;
+      return;
+    }
+    dlg.classList.add('wide');
+    const notesOpen = openNotes().slice().sort(byOld), corr = A.corrNew.slice().sort(byOld);
+    const F = [['all', 'Всички', noticeCount()], ['asks', '💬 Въпроси', asks.length], ['reports', '⚑ Сигнали', open.length], ['corr', '✎ Поправки', corr.length], ['notes', '📝 Забележки', notesOpen.length]];
+    const f = A.filter, show = k => f === 'all' || f === k;
+    const empty = !noticeCount() && f === 'all';
+    dlg.innerHTML = `<h3>📥 За преглед</h3>${msg()}${errHtml}
+      <div class="acc-filters" role="group" aria-label="Филтър">${F.map(([k, t, n]) => `<button data-acc="filter" data-f="${k}" aria-pressed="${f === k}">${t}${n ? ' · ' + n : ''}</button>`).join('')}</div>
+      ${empty ? '<p class="acc-msg ok">Всичко е прегледано ✓</p>' : ''}
+      ${show('asks') && (asks.length || f === 'asks') ? askSec(true) : ''}
+      ${show('reports') && (open.length || f === 'reports') ? `<p class="acc-sub">⚑ Сигнали от учителя (${open.length})</p>${open.length ? open.map(reportCard).join('') : '<p class="small muted">Няма нови сигнали ✓</p>'}${f === 'reports' && closed.length ? `<details><summary class="small">Затворени (${closed.length})</summary>${closed.map(reportCard).join('')}</details>` : ''}` : ''}
+      ${show('corr') && (corr.length || f === 'corr') ? `<p class="acc-sub">✎ Нови поправки от учителя (${corr.length})</p>${corr.length ? corr.map(corrCard).join('') + '<div class="acc-actions"><button class="btn ghost" data-acc="corr-seen">✓ Прегледах поправките</button></div>' : '<p class="small muted">Няма нови поправки ✓</p>'}` : ''}
+      ${show('notes') && (notesOpen.length || f === 'notes') ? `<p class="acc-sub">📝 Забележки от учителя (${notesOpen.length})</p>${notesOpen.length ? notesOpen.map(n => noteCard(n, true)).join('') : '<p class="small muted">Няма отворени забележки ✓</p>'}${f === 'notes' ? '<div class="acc-actions"><button class="btn ghost" data-acc="notes">Всички забележки (и затворените) →</button></div>' : ''}` : ''}
+      ${f === 'all' ? '<div class="acc-actions"><button class="btn ghost" data-acc="history">📜 История на корекциите</button></div>' : ''}${back}`;
   }
   async function resolveReport(id, status) {
     const answer = (dlg.querySelector(`[data-acc-answer="${id}"]`)?.value || '').trim();
     const { error } = await sb.from('reports').update({ status, answer, resolved_by: A.profile.display_name || A.user.email, resolved_at: new Date().toISOString() }).eq('id', id);
     if (error) return say('Не се записа: ' + error.message);
-    await loadNotices(); say(status === 'fixed' ? 'Отбелязано като оправено.' : 'Отбелязано: не е грешка.', true);
+    clearDraft('rep-' + id); await loadNotices(); say(status === 'fixed' ? 'Отбелязано като оправено.' : 'Отбелязано: не е грешка.', true);
   }
   async function sendReply(id) {
     const txt = (dlg.querySelector(`[data-acc-reply="${id}"]`)?.value || '').trim();
     if (!txt) return say('Напиши отговор.');
     const { error } = await sb.rpc('answer_ask', { ask_id: id, txt });
     if (error) return say('Отговорът не се изпрати: ' + error.message);
-    await loadNotices(); say('Отговорът е изпратен. Курсистът ще види известие.', true);
+    clearDraft('reply-' + id); await loadNotices(); say('Отговорът е изпратен. Курсистът ще види известие.', true);
   }
   async function markCorrSeen() {
     const now = new Date().toISOString();
@@ -466,7 +535,7 @@
     const all = window.PRCorrections.list.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
     dlg.innerHTML = `<h3>📜 История на корекциите</h3><p class="small">Всяка поправка – коя задача, от кого, кога и какво е променено. Нищо не се изтрива.</p>
       ${all.length ? all.map(r => `<div class="acc-card"><div><b>${esc(itemName(r.kind, r.item_id))}</b> · <span class="small muted">${esc(r.author_name || '—')}, ${new Date(r.created_at).toLocaleString('bg-BG')}</span> ${askLink(r)}</div><div>✎ ${esc(corrText(r))}</div>${r.note ? `<div class="small">Обяснение: ${esc(r.note)}</div>` : ''}</div>`).join('') : '<p class="small muted">Още няма корекции.</p>'}
-      <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
+      <div class="actions"><button class="btn ghost" data-acc="back">← Назад</button></div>`;
   }
 
   /* ---- Въпрос към учителя (курсист) ---- */
@@ -508,10 +577,24 @@
     dlg.innerHTML = `<h3>💬 Моите въпроси към учителя</h3>${msg()}
       ${A.asksError ? `<p class="acc-msg">Не се заредиха: ${esc(A.asksError)}</p>` : ''}
       ${mine.length ? mine.map(a => askCard(a, false)).join('') : '<p class="small muted">Още нямаш въпроси. Натисни 💬 горе до задачата или въпроса, за да питаш учителя.</p>'}
-      <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
+      <div class="actions"><button class="btn ghost" data-acc="back">← Назад</button></div>`;
     if (newAnswers().length) sb.rpc('asks_seen').then(() => { A.asks.forEach(a => { if (a.user_id === A.user.id) a.student_seen = true; }); paintButton(); });
   }
-  async function gotoItem(kind, id) {
+  // „Виж задачата“ затваря прозореца, а лентата долу връща обратно към същата карта.
+  const ret = document.createElement('div'); ret.className = 'acc-return'; ret.hidden = true; document.body.append(ret);
+  ret.addEventListener('click', e => {
+    const b = e.target.closest('[data-ret]'); if (!b) return;
+    ret.hidden = true; if (b.dataset.ret !== 'go' || !A.returnTo) return;
+    const r = A.returnTo; A.returnTo = null; A.view = r.view; A.msg = ''; draw(); dlg.showModal();
+    setTimeout(() => { const c = r.card && dlg.querySelector(`[data-card="${CSS.escape(r.card)}"]`); if (c) c.scrollIntoView({ block: 'center' }); }, 60);
+  });
+  async function gotoItem(kind, id, card) {
+    if (isStaff() && A.view !== 'main') {
+      const a = card && card.startsWith('ask-') ? A.asks.find(x => 'ask-' + x.id === card) : null;
+      A.returnTo = { view: A.view, card };
+      ret.innerHTML = `<button data-ret="go">← Обратно${a ? ' към въпроса на ' + esc((a.user_name || 'курсиста').split(' ')[0]) : ' към списъка'}</button><button data-ret="x" aria-label="Скрий">✕</button>`;
+      ret.hidden = false;
+    }
     dlg.close();
     if (kind === 'question') return window.PRQuiz?.open(id);
     if (!window.PriorityTrainer?.open(id)) alert('Тази ситуация не е от листовете на курса и не може да се отвори по номер.');
@@ -561,8 +644,7 @@
   }
   function studentRow(u, i) {
     const s = u.s, qt = quizTotals(s);
-    return `<details class="acc-stu" ${A.student === u.id ? 'open' : ''} data-stu="${u.id}"><summary>
-        <span class="acc-rank">${i + 1}</span>
+    return `<details class="acc-stu" ${A.student === u.id ? 'open' : ''} data-stu="${u.id}" data-name="${esc(String(u.display_name || '').toLowerCase())}"><summary>
         <span class="acc-who"><b>${esc(u.display_name || '—')}</b><small>последно: ${ago(s.lastActive)} · ${u.act} решени за 14 дни</small></span>
         <span class="acc-chips"><span title="Решени кръстовища">🚦 ${s.hist.length}</span><span title="Средно време за решение">⏱ ${s.timed.length ? mmss(s.avgT) : '—'}</span>${s.exams.length ? `<span title="Издържани пробни изпити">🎓 ${s.exams.filter(e => e.pass).length}/${s.exams.length}</span>` : ''}<span title="Решени тестови въпроси (верни)">📝 ${qt.done}${qt.done ? ' · ' + Math.round(qt.ok / qt.done * 100) + '%' : ''}</span></span>
         <span class="acc-trend">${trend(s)}</span>
@@ -580,12 +662,19 @@
         .sort((a, b) => b.act - a.act || (b.s.hist.length + quizTotals(b.s).done) - (a.s.hist.length + quizTotals(a.s).done) || String(b.s.lastActive || '').localeCompare(String(a.s.lastActive || '')));
       if (A.view !== 'students') return;
     }
-    const active = A.students.filter(u => u.s.hist.length || quizTotals(u.s).done), idle = A.students.filter(u => !(u.s.hist.length || quizTotals(u.s).done));
-    dlg.innerHTML = `<h3>📊 Напредък на курсистите</h3>${msg()}
-      <p class="small muted">Най-активните за последните 14 дни са най-горе. Натисни име за подробности. ⏱ = средно време да решиш кой минава пръв; ▼ = става по-бърз.</p>
+    const has = u => u.s.hist.length || quizTotals(u.s).done || u.s.exams.length;
+    const az = (x, y) => !x.display_name - !y.display_name || String(x.display_name || '').localeCompare(String(y.display_name || ''), 'bg');
+    const active = A.students.filter(has).slice(), idle = A.students.filter(u => !has(u)).sort(az);
+    if (A.stuSort === 'az') active.sort(az);
+    dlg.innerHTML = `<h3>👥 Курсисти</h3>${msg()}
+      <div class="acc-search"><input type="search" id="acc-stu-q" data-draft="stu-q" placeholder="🔍 Търси по име" aria-label="Търси курсист по име" autocomplete="off">
+        <button class="chip" data-acc="stu-sort" data-v="act" aria-pressed="${A.stuSort !== 'az'}">По активност</button><button class="chip" data-acc="stu-sort" data-v="az" aria-pressed="${A.stuSort === 'az'}">А–Я</button></div>
+      <p class="small muted">Натисни име за подробности. 🚦 решени кръстовища · ⏱ средно време за решение · 📝 тестови въпроси · 🎓 издържани пробни изпити · ▼ става по-бърз.</p>
       <div class="acc-list">${active.length ? active.map(studentRow).join('') : '<p class="small muted">Още никой не е решавал задачи.</p>'}</div>
-      ${idle.length ? `<details class="small"><summary>Без решени задачи (${idle.length})</summary><p>${idle.map(u => esc(u.display_name || '—')).join(', ')}</p></details>` : ''}
-      <div class="actions"><button class="btn ghost" data-acc="refresh-students">Обнови</button><button class="btn ghost" data-acc="back">Назад</button></div>`;
+      <p class="small muted" id="acc-stu-none" hidden>Няма курсист с такова име.</p>
+      ${idle.length ? `<details class="small" id="acc-idle"><summary>Още не са решавали (${idle.length})</summary><div class="acc-list">${idle.map(u => `<div class="acc-idle" data-name="${esc(String(u.display_name || '').toLowerCase())}">${esc(u.display_name || '—')}</div>`).join('')}</div></details>` : ''}
+      <div class="actions"><button class="btn ghost" data-acc="refresh-students">Обнови</button><button class="btn ghost" data-acc="back">← Меню</button></div>`;
+    restoreDrafts(); afterRender();
   }
 
   /* ---- Роли (само администратор) ---- */
@@ -598,15 +687,36 @@
       return;
     }
     dlg.innerHTML = `<h3>👥 Роли</h3>${msg()}<p class="small muted">Зареждам…</p>`;
-    let { data, error } = await sb.from('profiles').select('id,display_name,role,created_at,contact_email').order('created_at');
+    let { data, error } = await sb.rpc('admin_profiles');
+    if (error || !Array.isArray(data)) ({ data, error } = await sb.from('profiles').select('id,display_name,role,created_at,contact_email').order('created_at'));
     if (error) ({ data, error } = await sb.from('profiles').select('id,display_name,role,created_at').order('created_at'));
     if (error) return say('Не се заредиха: ' + error.message);
     if (A.view !== 'roles' || A.pendingRole) return;
     A.roleRows = data;
-    dlg.innerHTML = `<h3>👥 Роли</h3>${msg()}<p class="small">Учителите поправят отговори и виждат напредъка. Само администратор сменя роли. Всяка смяна се потвърждава.</p>
-      <div class="acc-users">${data.map(u => `<div class="acc-user"><span><b>${esc(u.display_name || '(без име)')}</b>${u.id === A.user.id ? ' <span class="acc-pill">ти</span>' : ''}<small>${[u.contact_email ? esc(u.contact_email) : '', u.created_at && !isNaN(new Date(u.created_at)) ? 'от ' + new Date(u.created_at).toLocaleDateString('bg-BG') : ''].filter(Boolean).join(' · ')}</small></span>
+    const rank = { admin: 0, teacher: 1, student: 2 };
+    data = data.slice().sort((x, y) => rank[x.role] - rank[y.role] || String(x.display_name || '').localeCompare(String(y.display_name || ''), 'bg'));
+    const row = u => `<div class="acc-user" data-name="${esc((String(u.display_name || '') + ' ' + String(u.contact_email || '')).toLowerCase())}">`;
+    dlg.innerHTML = `<h3>🔑 Роли</h3>${msg()}<p class="small">Учителите поправят отговори и виждат напредъка. Само администратор сменя роли. Всяка смяна се потвърждава.</p>
+      <div class="acc-search"><input type="search" id="acc-role-q" data-draft="role-q" placeholder="🔍 Търси по име или имейл" aria-label="Търси потребител" autocomplete="off"></div>
+      <div class="acc-users">${data.map((u, i) => `${i === 0 || (data[i - 1].role === 'student') !== (u.role === 'student') ? `<p class="acc-sub">${u.role === 'student' ? 'Курсисти' : 'Служители'}</p>` : ''}${row(u)}<span><b>${esc(u.display_name || '(без име)')}</b>${u.id === A.user.id ? ' <span class="acc-pill">ти</span>' : ''}<small>${[u.contact_email ? esc(u.contact_email) : '', u.created_at && !isNaN(new Date(u.created_at)) ? 'от ' + new Date(u.created_at).toLocaleDateString('bg-BG') : ''].filter(Boolean).join(' · ')}</small></span>
         <select data-acc-role="${u.id}" aria-label="Роля на ${esc(u.display_name || 'потребителя')}" ${u.id === A.user.id ? 'disabled title="Собствената си роля не можеш да смениш"' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}</div>
-      <div class="actions"><button class="btn ghost" data-acc="back">Назад</button></div>`;
+      <p class="small muted" id="acc-role-none" hidden>Няма потребител с такова име.</p>
+      <div class="actions"><button class="btn ghost" data-acc="back">← Меню</button></div>`;
+    restoreDrafts(); afterRender();
+    if (A.roleFocus) { const el = dlg.querySelector(`[data-acc-role="${A.roleFocus}"]`); A.roleFocus = null; if (el) el.closest('.acc-user').scrollIntoView({ block: 'center' }); }
+  }
+  // Филтър по име в „Курсисти“ и „Роли“ – без пречертаване, за да не се губи фокусът.
+  function afterRender() {
+    const f = (inputId, sel, none) => {
+      const inp = dlg.querySelector(inputId); if (!inp) return;
+      const q = inp.value.trim().toLowerCase(); let shown = 0;
+      dlg.querySelectorAll(sel).forEach(el => { const ok = !q || el.dataset.name.includes(q); el.hidden = !ok; if (ok) shown++; });
+      const n = dlg.querySelector(none); if (n) n.hidden = !q || shown > 0;
+      const idle = dlg.querySelector('#acc-idle'); if (idle && q) idle.open = true;
+    };
+    f('#acc-stu-q', '.acc-stu,.acc-idle', '#acc-stu-none');
+    f('#acc-role-q', '.acc-user', '#acc-role-none');
+    dlg.querySelectorAll('.acc-sub').forEach(h => { if (dlg.querySelector('#acc-role-q')) { let n = h.nextElementSibling, any = false; while (n && n.classList.contains('acc-user')) { if (!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; } });
   }
 
 
@@ -673,9 +783,14 @@
 
   /* ---------- сесия ---------- */
   async function loadProfile() {
-    let { data, error } = await sb.from('profiles').select('display_name,role,contact_email,notify_stats,notify_news,seen_at').eq('id', A.user.id).maybeSingle();
+    // Имейлът за известия е личен: след schema.sql §9 идва от my_contact(); преди това – директно.
+    let { data, error } = await sb.from('profiles').select('display_name,role,seen_at').eq('id', A.user.id).maybeSingle();
     if (error) ({ data } = await sb.from('profiles').select('display_name,role').eq('id', A.user.id).maybeSingle());
     A.profile = data || { display_name: A.user.email.split('@')[0], role: 'student' };
+    const c = await sb.rpc('my_contact');
+    const row = !c.error && (Array.isArray(c.data) ? c.data[0] : c.data);
+    if (row) Object.assign(A.profile, row);
+    else { const d = await sb.from('profiles').select('contact_email,notify_stats,notify_news').eq('id', A.user.id).maybeSingle(); if (!d.error && d.data) Object.assign(A.profile, d.data); }
     document.body.classList.toggle('is-staff', isStaff());
     paintButton();
     loadNotices();
@@ -686,8 +801,20 @@
     if (changed && fresh && !sessionStorage.getItem('pr-sync-reloaded')) { sessionStorage.setItem('pr-sync-reloaded', '1'); location.reload(); }
   }
 
+  // Една стъпка назад в профила. Връща false, когато няма къде – тогава прозорецът се затваря.
+  function goBack() {
+    if (!dlg.open) return false;
+    if (A.pendingFix) { A.pendingFix = null; draw(); return true; }
+    if (A.pendingRole) { A.roleFocus = A.pendingRole.id; A.pendingRole = null; draw(); return true; }
+    if (!A.user) { if (A.view === 'main') return false; A.view = 'main'; draw(); return true; }
+    if (A.view === 'main' || A.view === 'ask') return false;
+    if (A.parent === 'close') { A.parent = null; return false; }
+    A.view = A.parent || 'main'; A.parent = null; A.fromReport = null; A.msg = ''; draw(); return true;
+  }
+  window.PRAccount = { back: () => { const ok = goBack(); if (!ok && dlg.open) dlg.close(); return ok; } };
+
   /* ---------- събития ---------- */
-  btn.addEventListener('click', () => { A.msg = ''; A.view = 'main'; A.pendingFix = null; A.pendingRole = null; draw(); dlg.showModal(); });
+  btn.addEventListener('click', () => { ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw(); dlg.showModal(); });
   dlg.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-acc]'); if (!b) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -698,30 +825,36 @@
     if (a === 'to-reset') { A.view = 'reset'; return draw(); }
     if (a === 'to-staff') { A.view = 'staff'; return draw(); }
     if (a === 'roles') { A.view = 'roles'; A.pendingRole = null; return draw(); }
-    if (a === 'new-report') { const cur = window.PRQuiz?.current?.(); A.view = 'fix'; A.pendingFix = null; if (cur && cur.q) { A.kind = 'question'; A.item = String(cur.q.id); } else { A.kind = 'worksheet'; A.item = String(window.PriorityTrainer?.currentId?.() || '1'); } return draw(); }
+    if (a === 'new-report') { A.parent = null; const cur = window.PRQuiz?.current?.(); A.view = 'fix'; A.pendingFix = null; if (cur && cur.q) { A.kind = 'question'; A.item = String(cur.q.id); } else { A.kind = 'worksheet'; A.item = String(window.PriorityTrainer?.currentId?.() || '1'); } return draw(); }
     if (a === 'only-report') return sendReport();
     if (a === 'reply') return sendReply(+b.dataset.id);
     if (a === 'corr-seen') return markCorrSeen();
-    if (a === 'history') { A.view = 'history'; return draw(); }
+    if (a === 'history') { A.parent = A.view === 'main' ? null : A.view; A.view = 'history'; return draw(); }
     if (a === 'myasks') { A.view = 'myasks'; draw(); await loadNotices(); if (A.view === 'myasks') draw(); return; }
-    if (a === 'goto') return gotoItem(b.dataset.kind, b.dataset.id);
-    if (a === 'inbox') { A.view = 'inbox'; draw(); await loadReports(); if (A.view === 'inbox') draw(); return; }
-    if (a === 'students') { A.view = 'students'; return draw(); }
-    if (a === 'notes') { const mark = () => newNoteAnswers().forEach(n => n.answered_at && A.freshIds.add(n.id)); A.view = 'notes'; A.freshIds = new Set(); mark(); draw(); await loadNotices(); mark(); if (A.view === 'notes') draw(); return; }
+    if (a === 'goto') return gotoItem(b.dataset.kind, b.dataset.id, b.dataset.card);
+    if (a === 'inbox' || a === 'queue' || a === 'asks' || a === 'myreports') {
+      A.view = a === 'inbox' ? (A.profile.role === 'admin' ? 'queue' : 'asks') : a; const v = A.view; A.parent = null; draw();
+      await Promise.all([loadNotices(), A.profile.role === 'admin' ? loadQuestions().catch(() => { }) : null]); if (A.view === v) draw(); return;
+    }
+    if (a === 'filter') { A.filter = b.dataset.f; dlg.scrollTop = 0; A.lastView = null; return draw(); }
+    if (a === 'stu-sort') { A.stuSort = b.dataset.v; return draw(); }
+    if (a === 'fix-item') { A.parent = A.view; A.view = 'fix'; A.pendingFix = null; A.kind = b.dataset.kind; A.item = b.dataset.id; A.questions = null; return draw(); }
+    if (a === 'students') { A.view = 'students'; A.parent = null; return draw(); }
+    if (a === 'notes') { A.parent = A.view === 'queue' ? 'queue' : null; const mark = () => newNoteAnswers().forEach(n => n.answered_at && A.freshIds.add(n.id)); A.view = 'notes'; A.freshIds = new Set(); mark(); draw(); await loadNotices(); mark(); if (A.view === 'notes') draw(); return; }
     if (a === 'note-done' || a === 'note-declined' || a === 'note-open') return answerNote(+b.dataset.id, a.slice(5));
     if (a === 'contact') { A.view = 'contact'; return draw(); }
     if (a === 'refresh-students') { A.students = null; return draw(); }
     if (a === 'resolve-fixed' || a === 'resolve-rejected') return resolveReport(+b.dataset.id, a === 'resolve-fixed' ? 'fixed' : 'rejected');
-    if (a === 'goto-fix') { const r = A.reports.find(x => x.id === +b.dataset.id); A.view = 'fix'; A.pendingFix = null; A.kind = r.kind; A.item = r.item_id; A.fromReport = r.id; A.questions = null; return draw(); }
-    if (a === 'back') { A.view = A.view === 'fix' && A.fromReport ? 'inbox' : 'main'; A.fromReport = null; return draw(); }
+    if (a === 'goto-fix') { const r = A.reports.find(x => x.id === +b.dataset.id); A.parent = A.view; A.view = 'fix'; A.pendingFix = null; A.kind = r.kind; A.item = r.item_id; A.fromReport = r.id; A.questions = null; return draw(); }
+    if (a === 'back') { goBack(); return; }
     if (a === 'inbox-refresh') { await loadNotices(); return draw(); }
     if (a === 'kind-worksheet') { A.kind = 'worksheet'; A.item = '1'; return draw(); }
     if (a === 'kind-question') { A.kind = 'question'; A.item = ''; return draw(); }
     if (a === 'revert') return saveFix(true);
-    if (a === 'role-cancel') { A.pendingRole = null; return draw(); }
+    if (a === 'role-cancel') { A.roleFocus = A.pendingRole?.id; A.pendingRole = null; return draw(); }
     if (a === 'role-confirm') {
       const r = A.pendingRole; A.busy = true; draw();
-      const { error } = await sb.rpc('set_role', { target: r.id, new_role: r.to }); A.busy = false; A.pendingRole = null;
+      const { error } = await sb.rpc('set_role', { target: r.id, new_role: r.to }); A.busy = false; A.pendingRole = null; A.roleFocus = r.id;
       return say(error ? 'Ролята не се смени: ' + error.message : 'Ролята на ' + r.label + ' е сменена на ' + ROLE[r.to] + '.', !error);
     }
     if (a === 'fix-edit') { A.pendingFix = null; return draw(); }
@@ -738,10 +871,10 @@
     if (t.dataset.accRole) {
       // Не сменяме веднага: първо въпрос „Сигурен ли си?“.
       const u = (A.roleRows || []).find(x => x.id === t.dataset.accRole); if (!u) return;
-      A.pendingRole = { id: u.id, label: u.display_name || u.contact_email || '(без име)', from: u.role, to: t.value }; A.msg = ''; return draw();
+      A.roleFocus = u.id; A.pendingRole = { id: u.id, label: u.display_name || u.contact_email || '(без име)', from: u.role, to: t.value }; A.msg = ''; return draw();
     }
   });
-  dlg.addEventListener('input', ev => { if (ev.target.id === 'acc-item' && A.kind === 'question') { A.item = ev.target.value; clearTimeout(A.t); A.t = setTimeout(() => { const pos = ev.target.selectionStart; draw(); const el = $('#acc-item'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }, 400); } });
+  dlg.addEventListener('input', ev => { if (ev.target.id === 'acc-stu-q' || ev.target.id === 'acc-role-q') { A.drafts[ev.target.dataset.draft] = ev.target.value; return afterRender(); } if (ev.target.id === 'acc-item' && A.kind === 'question') { A.item = ev.target.value; clearTimeout(A.t); A.t = setTimeout(() => { const pos = ev.target.selectionStart; draw(); const el = $('#acc-item'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }, 400); } });
   dlg.addEventListener('submit', async ev => {
     ev.preventDefault();
     const f = ev.target.dataset.accForm;
@@ -765,6 +898,7 @@
       await onSignedIn(res.data.user, true);
       A.view = 'main'; return draw();
     }
+    if (f === 'newpass') return;
     if (f === 'name') {
       const name = $('#acc-name').value.trim(); if (!name) return;
       const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', A.user.id);
@@ -799,7 +933,7 @@
     const b = ev.target.closest('[data-report]'); if (!b || !isStaff()) return;
     ev.preventDefault(); ev.stopPropagation();
     const [kind, item] = b.dataset.report.split(':');
-    A.msg = ''; A.view = 'fix'; A.pendingFix = null; A.kind = kind; A.item = item; A.questions = null; draw(); dlg.showModal();
+    A.msg = ''; A.view = 'fix'; A.parent = 'close'; A.pendingFix = null; A.kind = kind; A.item = item; A.questions = null; draw(); dlg.showModal();
   }, true);
 
   /* ---------- линкове към задача: #q=5159 (въпрос) или #k=13 (кръстовище) ---------- */
