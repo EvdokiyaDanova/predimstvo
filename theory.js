@@ -53,6 +53,12 @@
 "html": "<ul> <li><b>Д4</b> „Еднопосочно движение след знака“ – участък между две кръстовища, важи до следващото кръстовище. В другия край има <b>В1</b> „Забранено е влизането на ППС“ <span class=\"law\">чл. 112; чл. 71 Наредба</span>.</li> <li><b>А30</b> „Двупосочно движение“ – от еднопосочно платно се минава в двупосочно <span class=\"law\">чл. 43 Наредба</span>.</li> <li>Ляв завой към двупосочен път – по най-краткия път в най-близката лента по посоката ти <span class=\"law\">чл. 36, ал. 2 ЗДвП</span>. Десен завой – в дясната част <span class=\"law\">чл. 35, ал. 3</span>.</li> <li>Ляв завой се прави от най-лявата лента, а на еднопосочен път това е самият ляв край на платното <span class=\"law\">чл. 36, ал. 1</span>. На еднопосочен път няма насрещни, които да пропускаш.</li> <li>Подсказки (не доказателства): гърбове на знаци към теб, паркирани коли в една посока от двете страни, стрелки по платното, липса на средна линия.</li> </ul>"
 },
 {
+"id": "peds",
+"short": "Пешеходци",
+"title": "Пешеходци и велосипедисти",
+"html": "<ul> <li><b>Пешеходна пътека</b> – пропускаш пешеходеца, който вече пресича или стъпва на пътеката <span class=\"law\">чл. 119, ал. 1 ЗДвП</span>.</li> <li><b>При завой</b> пропускаш пешеходците, които пресичат пътя, в който влизаш – дори да имаш зелено <span class=\"law\">чл. 119, ал. 4</span>.</li> <li><b>Велосипедна алея</b> – при десен завой минаваш през нея: пропускаш велосипедиста, който продължава направо <span class=\"law\">чл. 25, ал. 1; чл. 35</span>.</li> <li>Велосипедист, който пресича по пешеходна пътека, слиза и води колелото – тогава е пешеходец.</li> </ul>"
+},
+{
 "id": "carriageways",
 "short": "Централно/локално платно",
 "title": "Централно и локално платно",
@@ -77,7 +83,9 @@
   t13:{ws:7,cap:'<b>Т13 под знака.</b> Удебелените линии показват пътя с предимство, който тук завива. Първо минават колите по него, после останалите.'},
   missing:{sc:{control:'signs',main:[1,3],arms:ax({0:SB1,1:SB3,2:SB1}),cars:[kar('А',3,1)]},cap:'Ти си колата А (долу) и пред теб знак няма. Отсреща има ромб Б3, а на страничните пътища стоят триъгълници Б1. Значи ти си на пътя с предимство.'},
   lights:{sc:{control:'lights',arms:ax({0:{light:Rd},1:{light:G},2:{light:Rd},3:{light:G}}),cars:[kar('А',1,3),kar('Б',3,1),kar('В',0,2)]},g:{А:1,Б:1},cap:'А и Б имат зелено и минават заедно. В (отдясно) има червено и чака, затова колата му е бяла.'},
-  oneway:{ws:17,cap:'Кола 1 излиза от еднопосочен път и завива към двупосочен. Завива по най-краткия път, в най-близката лента по своята посока.'},
+  oneway:{ws:17,cap:'Кола 1 излиза от еднопосочен път и завива към двупосочен – по най-краткия път, в най-близката лента по своята посока.'},
+  ped:{sc:{control:'equal',arms:ax(),zebra:[0],cars:[kar('А',3,0)]},g:{А:2},walk:{arm:0,kind:'pedestrian',n:'П'},cap:'<b>Пешеходец.</b> А завива надясно, а П пресича по пътеката на пътя, в който А влиза. П минава първи, А – след него.'},
+  bike:{sc:{control:'equal',arms:ax({3:{bike:1},1:{bikeOut:1}}),cars:[kar('В',3,1,1,{kind:'bicycle',lat:1.45,outLat:-1.45}),kar('А',3,0)]},g:{В:1,А:2},cap:'<b>Велоалея.</b> А завива надясно през велосипедната алея. Велосипедистът В продължава направо и минава първи.'},
   local:{extra:'local-in',cap:'Кола 1 минава от централното в локалното платно. Това е маневра: пропуска 2, която вече се движи по локалното.'},
  };
  const TYPES=[['Кръстообразно',[0,90,180,270]],['Х-образно',[35,145,215,325]],['Т-образно',[0,180,270]],['У-образно',[90,215,325]]];
@@ -87,6 +95,7 @@
      if(f.ws){const w=ws(f.ws);if(!w)return '';const g=/\d/.test(w.key)&&!/[а-я]{3}/i.test(w.key)?keyGroups(w.key):{};hasG=Object.keys(g).length>0;svg=R.render(w,{groupOf:g,showPaths:true});}
      else if(f.extra){const x=(window.PriorityCore?.extras?.()||[]).find(e=>e.id===f.extra);hasG=true;svg=x&&window.PriorityTrainer?.boulevard?window.PriorityTrainer.boulevard(x,keyGroups((x.expected||[]).map(g=>g.join(',')).join('…'))):'';}
      else svg=R.render(f.sc,{groupOf:f.g||{},showPaths:true});
+     if(f.walk&&svg){const g=R.geom(f.sc),a=f.sc.arms[f.walk.arm].a,p=R.P(a,g.R0+4+R.ZW/2,(g.arms[f.walk.arm].inW||1)+0.55);svg=svg.replace(/<\/svg>\s*$/,'<g transform="translate('+p[0].toFixed(1)+','+p[1].toFixed(1)+')"><circle r="11" fill="#16a34a" stroke="#fff" stroke-width="2"/><g transform="scale(.8)" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"><circle cy="-7" r="2.6" fill="#fff"/><path d="M0 -4 L0 3 M0 -1 L-5 2 M0 -1 L5 2 M0 3 L-4 10 M0 3 L4 10"/></g><text x="14" y="5" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke" font-size="15" font-weight="800">'+f.walk.n+'</text></g></svg>');}
    }catch(e){return '';}
    if(!svg)return '';
    return '<figure class="th-fig">'+svg+'<figcaption>'+f.cap+(hasG?' '+legend:'')+'</figcaption></figure>';
@@ -101,13 +110,14 @@
  // Къде в текста стои всяка схема: след абзаца/точката, в която е посоченият текст.
  const PLACE={
   order:[['Дясна ръка','right'],['Знаци за предимство</b>','prio'],['Ляв и обратен завой','left'],['Трамвай</b>','tram']],
-  solve:[['Запис:','solve']],
   signs:[['„Пропусни движещите се по пътя с предимство“ и <b>Б2','signsmain'],['Т13</b> „Направление','t13']],
   missing:[['Погледни другите клонове','missing']],
   lights:[['обърнат към водачите от този вход','lights'],['Редът е червено','#seq']],
   types:[['Кръстообразно','#types']],
   oneway:[['Ляв завой към двупосочен път','oneway']],
   carriageways:[['Който навлиза в съседна пътна лента','local']],
+  peds:[['При завой</b>','ped'],['Велосипедна алея</b>','bike']],
+  solve:[['Запис:','solve'],['Приложението приема','#fewer']],
  };
  function withFigs(t,h){
    (PLACE[t.id]||[]).forEach(([anchor,name])=>{
@@ -115,7 +125,7 @@
      const ends=['</li>','</p>','</ol>','</ul>'].map(e=>{const j=h.indexOf(e,i);return j<0?Infinity:j+e.length;});let j=Math.min(...ends);if(!isFinite(j))j=h.length;
      // В списък схемата не може да стои между <li>: слагаме я в края на точката.
      const inLi=h.lastIndexOf('<li',i)>h.lastIndexOf('</li>',i);
-     const f=name==='#seq'?lightSeq():name==='#types'?typesFig():fig(name);if(!f)return;
+     const f=name==='#seq'?lightSeq():name==='#types'?typesFig():name==='#fewer'?(window.PRHow?'<div class="th-fig">'+PRHow.fewerGroups()+'</div>':''):fig(name);if(!f)return;
      if(inLi){const k=h.indexOf('</li>',i);h=h.slice(0,k)+f+h.slice(k);}else h=h.slice(0,j)+f+h.slice(j);
    });
    return h;
@@ -123,7 +133,8 @@
  const intro='<p class="small muted">По действащия ЗДвП (последна промяна в правилата за предимство – ДВ бр. 64/2025; ДВ бр. 16/2026 не ги засяга), ППЗДвП и Наредбата за сигнализация от 2023 г.</p>';
  const dlg=document.createElement('dialog');dlg.className='pt-dlg th-dlg';document.body.append(dlg);
  const sign=t=>window.Render?Render.signSVG(t,0,0,24):'';
- function html(t){return withFigs(t,t.html.replace(/SIGN_(B\d)/g,(m,k)=>sign(k)));}
+ const CAT_ICO={'АМ':'🛵','А1':'🏍️','А2':'🏍️','А':'🏍️','В1':'🚙','В':'🚗','ВЕ':'🚗🛞','С1':'🚚','С1Е':'🚚🛞','С':'🚛','СЕ':'🚛🛞','D1':'🚐','D1Е':'🚐🛞','D':'🚌','DЕ':'🚌🛞','Ттм':'🚋','Ткт':'🚜'};
+ function html(t){let h=t.html.replace(/SIGN_(B\d)/g,(m,k)=>sign(k));if(t.id==='categories')h=h.replace(/<tr><td>([^<]*)<\/td>/g,(m,k)=>'<tr><td><span class="th-cat-i" aria-hidden="true">'+(CAT_ICO[k]||'')+'</span> <b>'+k+'</b></td>');return withFigs(t,h);}
  function open(id){
    const t=TOPICS.find(x=>x.id===id)||TOPICS[0];
    dlg.innerHTML='<div class="th-head"><h3>📖 Теория</h3><button class="chip" data-th-close aria-label="Затвори">✕</button></div><div class="th-nav">'+TOPICS.map(x=>'<button class="chip'+(x.id===t.id?' on':'')+'" data-th="'+x.id+'">'+x.short+'</button>').join('')+'</div><article class="th-body"><h4 class="th-title">'+t.title+'</h4>'+html(t)+intro+'</article>';
@@ -134,6 +145,7 @@
  function topicFor(q,section){
    if(section==='categories')return 'categories';
    const s=(q?.q||'')+' '+(q?.options||[]).join(' ');
+   if(/пешеход|велосипед/i.test(s))return 'peds';
    if(/светофар|светлин|сигнал на регулировчик|стрелк/i.test(s))return 'lights';
    if(/трамва|насрещно|завива|завой|отдясно|равнозначн/i.test(s))return 'order';
    if(/кръгов/i.test(s))return 'signs';
