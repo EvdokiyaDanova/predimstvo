@@ -194,13 +194,7 @@
   const tourDlg = document.createElement('dialog'); tourDlg.className = 'pt-dlg'; document.body.append(tourDlg);
   function tour() {
     tourDlg.innerHTML = `<div class="nav-head" style="margin:-16px -16px 12px;border-radius:16px 16px 0 0;padding-top:12px"><b>Как е подредено приложението</b><button class="nav-x" data-tour-x aria-label="Затвори">✕</button></div>
-      <ol class="pt-help-list" style="display:flex;flex-direction:column;gap:10px;padding-left:20px">
-        <li><b>☰ Меню</b> (горе вляво) – всичко на едно място: раздели, тази задача, твоето обучение и профила.</li>
-        <li><b>Раздел ▾</b> (до менюто) – показва къде си и сменя <b>целия екран</b>: Кръстовища, Изпит: категории или Изпит: предимство.</li>
-        <li><b>Лентата със задачата</b> – ‹ › минава към предишна и следваща задача, а името отваря списъка със задачи. <b>ⓘ За задачата</b> дава теория и въпрос към учителя само за нея.</li>
-        <li><b>Стъпките</b> (1. Кръстовище, 2. Сигнализация, 3. Пускаме ППС) – решаваш задачата стъпка по стъпка.</li>
-        <li><b>Профилът</b> (горе вдясно) – вход, име и известия. Учителите и администраторът имат свой раздел в менюто.</li>
-      </ol><div class="actions"><button class="btn primary" data-tour-x>Разбрах</button></div>`;
+      ${window.PRHow ? PRHow.tour() : ''}<div class="actions"><button class="btn primary" data-tour-x>Разбрах</button></div>`;
     tourDlg.showModal();
   }
   tourDlg.addEventListener('click', e => { if (e.target.closest('[data-tour-x]') || e.target === tourDlg) tourDlg.close(); });

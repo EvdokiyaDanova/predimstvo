@@ -53,3 +53,5 @@
 .th-key{display:block;font-size:12px;color:var(--muted);margin-top:3px}.th-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 3px 0 8px;vertical-align:-1px}.th-key i:first-child{margin-left:0}
 .th-types{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}.th-types figure{margin:0;text-align:center;font-size:12.5px;font-weight:700}.th-types svg{width:100%;height:auto;border-radius:8px}
 .th-lights{display:flex;align-items:center;gap:2px;margin:10px 0}.th-lights figure{margin:0;flex:1 1 0;text-align:center;font-size:11.5px;line-height:1.25}.th-lights svg{height:64px;width:auto;display:block;margin:0 auto 4px}.th-lights>span{color:var(--muted);flex:none}
+
+.th-cat-i{font-size:17px;white-space:nowrap}

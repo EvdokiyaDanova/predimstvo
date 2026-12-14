@@ -162,7 +162,7 @@
     dlg.innerHTML = `<div class="acc-head"><h3>${esc(p.display_name || 'Профил')} <span class="acc-pill">${ROLE[p.role] || ''}</span></h3><button class="acc-out" data-acc="logout" title="Излез от профила">🚪 Изход</button></div>
       <p class="small muted">${isStaffLogin(A.user) ? 'Служебен профил: ' + esc(A.user.email.replace(STAFF_DOMAIN, '')) : esc(A.user.email)}</p>${msg()}
       <div class="acc-menu"><button class="btn ${newAnswers().length ? 'primary' : 'ghost'}" data-acc="myasks">💬 Моите въпроси към учителя${newAnswers().length ? ' <span class="acc-badge">' + newAnswers().length + ' нов отговор</span>' : ''}</button></div>
-      <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш. Имаш въпрос за задача? Натисни „ⓘ За задачата“ до нея → „Питай учителя“.</p>
+      <p class="small">Резултатите и прогресът ти се пазят в профила и се виждат на всяко устройство, на което влезеш. Имаш въпрос за задача? ${window.PRHow ? PRHow.path('ⓘ За задачата', '💬 Питай учителя') : '„ⓘ За задачата“ → „Питай учителя“'}</p>
       <form class="acc-form" data-acc-form="name"><label>Име, което виждат учителите<input id="acc-name" value="${esc(p.display_name || '')}" maxlength="60" required></label><button class="btn ghost" type="submit">Запази името</button></form>
       <form class="acc-form" data-acc-form="contact" style="margin-top:10px"><label>Имейл за известия (по желание)<input id="acc-contact" type="email" value="${esc(p.contact_email || '')}" placeholder="${isStaffLogin(A.user) ? 'имейл@пример.bg' : esc(A.user.email)}"></label>
         <label class="acc-opt"><input type="checkbox" id="acc-nstats" ${p.notify_stats ? 'checked' : ''}> <span>Искам статистика за напредъка по имейл</span></label>
@@ -486,7 +486,7 @@
     const t = A.noteTargetNow;
     const sel = `<label>За коя задача<select id="acc-note-item"><option value="none" ${A.noteItem !== 'cur' ? 'selected' : ''}>Общо – не е за конкретна задача</option>${t ? `<option value="cur" ${A.noteItem === 'cur' ? 'selected' : ''}>📍 ${esc(t.item_title.slice(0, 60))} (отворената)</option>` : ''}</select></label>`;
     const prev = A.noteItem === 'cur' && t ? `<div class="acc-ask-head">${t.snapshot ? svgThumb(t.snapshot) : ''}<div class="small">Администраторът ще види ${t.snapshot ? 'тази схема' : 'задачата'} и ще може да я отвори.</div></div>` : '';
-    const hint = t ? '' : '<p class="small muted">За конкретна задача: отвори я и натисни „ⓘ За задачата“ → „Пиши на администратора“.</p>';
+    const hint = t ? '' : '<p class="small muted">За конкретна задача: отвори я и натисни ' + (window.PRHow ? PRHow.path('ⓘ За задачата', '✉️ Пиши на администратора') : '„ⓘ За задачата“ → „Пиши на администратора“') + '</p>';
     return sel + prev + hint;
   }
   function notePhotoField() {
@@ -684,7 +684,7 @@
     const mine = A.asks.filter(a => a.user_id === A.user.id);
     dlg.innerHTML = `<h3>💬 Моите въпроси към учителя</h3>${msg()}
       ${A.asksError ? `<p class="acc-msg">Не се заредиха: ${esc(A.asksError)}</p>` : ''}
-      ${mine.length ? mine.map(a => askCard(a, false)).join('') : '<p class="small muted">Още нямаш въпроси. Натисни „ⓘ За задачата“ (или „За въпроса“) → „Питай учителя“.</p>'}
+      ${mine.length ? mine.map(a => askCard(a, false)).join('') : '<p class="small muted">Още нямаш въпроси. ' + (window.PRHow ? PRHow.path('ⓘ За задачата', '💬 Питай учителя') : '„ⓘ За задачата“ → „Питай учителя“') + '</p>'}
       <div class="actions"><button class="btn ghost" data-acc="back">← Назад</button></div>`;
     if (newAnswers().length) sb.rpc('asks_seen').then(() => { A.asks.forEach(a => { if (a.user_id === A.user.id) a.student_seen = true; }); paintButton(); });
   }
