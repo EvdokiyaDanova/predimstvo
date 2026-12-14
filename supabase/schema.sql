@@ -213,6 +213,12 @@ create table if not exists public.notes (
   author_seen boolean not null default true,
   created_at timestamptz not null default now()
 );
+-- Задача и снимка към записа (по желание).
+alter table public.notes add column if not exists kind text not null default '' check (kind in ('','worksheet','question'));
+alter table public.notes add column if not exists item_id text not null default '' check (length(item_id) <= 40);
+alter table public.notes add column if not exists item_title text not null default '' check (length(item_title) <= 300);
+alter table public.notes add column if not exists snapshot text not null default '' check (length(snapshot) < 300000);
+alter table public.notes add column if not exists photo text not null default '' check (photo = '' or (photo like 'data:image/%' and length(photo) < 1200000));
 create index if not exists notes_status on public.notes (status, created_at desc);
 alter table public.notes enable row level security;
 drop policy if exists "notes: staff read" on public.notes;

@@ -53,6 +53,9 @@
     .acc-stu small{display:block;color:var(--muted,#667);font-weight:400}
     .acc-tbl{width:100%;border-collapse:collapse;font-size:13px}.acc-tbl th,.acc-tbl td{padding:4px 6px;border-bottom:1px solid var(--line,#ccd);text-align:left}.acc-tbl td.n,.acc-tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
     body.is-staff .student-only{display:none !important}
+    .acc-file{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}.acc-file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.acc-file:focus-within{outline:2px solid var(--sign-blue,#2f7de1);outline-offset:2px}
+    .acc-photo-prev{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.acc-photo-prev img{max-width:140px;max-height:110px;border-radius:8px;border:1px solid var(--line,#ccd)}
+    .acc-photo summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}.acc-photo summary::-webkit-details-marker{display:none}.acc-photo summary img{width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#ccd)}.acc-photo[open] summary img{display:none}.acc-photo>img{width:100%;border-radius:8px;margin-top:6px}
     .acc-thumb{width:96px;height:72px;object-fit:contain;border-radius:8px;border:1px solid var(--line,#ccd);background:#fff;flex:none}
     .acc-ask-head{display:flex;gap:10px;align-items:center}
     .acc-answer{background:var(--ok-bg,#e6f6ea);border-radius:8px;padding:8px 10px}
@@ -447,12 +450,48 @@
     const open = n.status === 'open';
     return `<div class="acc-card ${open || (n.author === A.user.id && !n.author_seen) ? 'open' : ''}" data-card="note-${n.id}">
       <div><b>${TOPIC[n.topic] || TOPIC.other}</b> · <span class="small muted">${esc(n.author_name || '—')}, ${when(n.created_at)}</span>${open ? ' ' + waitTag(n.created_at) : ''}</div>
+      ${n.item_title ? `<div class="acc-ask-head">${n.snapshot ? svgThumb(n.snapshot) : ''}<div><b>📍 ${esc(n.item_title)}</b>${n.kind && n.item_id ? `<br><button class="link" data-acc="goto" data-kind="${esc(n.kind)}" data-id="${esc(n.item_id)}" data-card="note-${n.id}">👁 Виж задачата →</button>` : ''}</div></div>` : ''}
       <div style="white-space:pre-wrap">${esc(n.body)}</div>
+      ${okPhoto(n.photo) ? `<details class="acc-photo"><summary><img src="${n.photo}" alt="Снимка към записа"><span class="small">Докосни за голям размер</span></summary><img src="${n.photo}" alt="Снимка към записа – голям размер"></details>` : ''}
       ${n.answered_at ? `<div class="acc-answer"><b>${NOTE_STATUS[n.status]}</b> · ${esc(n.answered_by || 'Администратор')}, ${new Date(n.answered_at).toLocaleDateString('bg-BG')}${n.answer ? `<div style="white-space:pre-wrap">${esc(n.answer)}</div>` : ''}</div>` : ''}
       ${admin ? `<textarea data-acc-note-answer="${n.id}" data-draft="nans-${n.id}" rows="2" maxlength="2000" placeholder="${open ? 'Отговор към учителя (по желание)' : 'Нов отговор (по желание)'}"></textarea>
       <div class="acc-row">${open ? '' : `<button class="btn ghost" data-acc="note-open" data-id="${n.id}">↺ Отвори пак</button>`}<button class="btn ${open ? 'primary' : 'ghost'}" data-acc="note-done" data-id="${n.id}">✓ Направено</button><button class="btn ghost" data-acc="note-declined" data-id="${n.id}">✕ Няма да се прави</button></div>`
         : open ? '<div class="small muted">Чака администратора.</div>' : ''}
     </div>`;
+  }
+  // Задачата, за която е записът: отворената в момента (кръстовище или изпитен въпрос).
+  function noteTarget() {
+    const cur = window.PRQuiz?.current?.(), tabNow = document.querySelector('.tabbar [aria-current="page"]')?.dataset.tab || 'priority';
+    if (tabNow !== 'priority' && cur && cur.q) return { kind: 'question', item_id: String(cur.q.id), item_title: 'Въпрос № ' + cur.q.id + ': ' + String(cur.q.q).slice(0, 140), snapshot: '' };
+    const T = window.PriorityTrainer; if (!T || tabNow !== 'priority') return null;
+    const rnd = !!T.state?.sc?.random;
+    return { kind: rnd ? '' : 'worksheet', item_id: rnd ? '' : String(T.currentId()), item_title: T.currentTitle() || 'Кръстовище', snapshot: (T.snapshot() || '').slice(0, 290000) };
+  }
+  const okPhoto = p => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(p || ''));
+  function readPhoto(file) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let q = .8, d = c.toDataURL('image/jpeg', q); while (d.length > 900000 && q > .3) { q -= .15; d = c.toDataURL('image/jpeg', q); }
+        res(d);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+      img.src = url;
+    });
+  }
+  function noteItemField() {
+    const t = A.noteTargetNow;
+    const sel = `<label>За коя задача<select id="acc-note-item"><option value="none" ${A.noteItem !== 'cur' ? 'selected' : ''}>Общо – не е за конкретна задача</option>${t ? `<option value="cur" ${A.noteItem === 'cur' ? 'selected' : ''}>📍 ${esc(t.item_title.slice(0, 60))} (отворената)</option>` : ''}</select></label>`;
+    const prev = A.noteItem === 'cur' && t ? `<div class="acc-ask-head">${t.snapshot ? svgThumb(t.snapshot) : ''}<div class="small">Администраторът ще види ${t.snapshot ? 'тази схема' : 'задачата'} и ще може да я отвори.</div></div>` : '';
+    const hint = t ? '' : '<p class="small muted">За конкретна задача: отвори я и натисни „ⓘ За задачата“ → „Пиши на администратора“.</p>';
+    return sel + prev + hint;
+  }
+  function notePhotoField() {
+    return `<label class="btn ghost acc-file">📷 ${A.notePhoto ? 'Смени снимката' : 'Прикачи снимка (по желание)'}<input type="file" id="acc-note-photo" accept="image/*"></label>
+      ${A.notePhoto ? `<div class="acc-photo-prev"><img src="${A.notePhoto}" alt="Прикачената снимка"><button type="button" class="btn ghost" data-acc="note-photo-x">✕ Махни снимката</button></div>` : ''}`;
   }
   function drawNotes() {
     dlg.classList.add('wide');
@@ -468,6 +507,7 @@
       ${admin ? '<details class="acc-newnote"><summary>➕ Нов запис</summary>' : ''}<form class="acc-form" data-acc-form="note">
         ${q ? '<input type="hidden" id="acc-note-topic" value="other">' : `<label>За какво е<select id="acc-note-topic">${Object.entries(TOPIC).filter(([k]) => admin || k !== 'other').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>`}
         <label>${q ? 'Въпрос' : admin ? 'Текст' : 'Предложение'}<textarea id="acc-note-body" data-draft="note-body-${m || 'a'}" rows="4" maxlength="3000" required placeholder="${q ? 'Напр.: Как да видя кои курсисти са решили задача 7?' : 'Напр.: Бутонът „Следваща“ да е по-голям на телефона.'}"></textarea></label>
+        ${noteItemField()}${notePhotoField()}
         <button class="btn primary" type="submit" ${A.busy ? 'disabled' : ''}>Изпрати ${q ? 'въпроса' : admin ? '' : 'предложението'}</button>
       </form>${admin ? '</details>' : ''}
       <h4>Чакат отговор ${open.length ? '<span class="acc-badge">' + open.length + '</span>' : ''}</h4>
@@ -482,9 +522,13 @@
     const body = ($('#acc-note-body')?.value || '').trim(), topic = $('#acc-note-topic')?.value || 'other';
     if (!body) return say(A.noteMode === 'q' ? 'Напиши въпроса.' : 'Напиши текста.');
     A.busy = true; draw();
-    const { error } = await sb.from('notes').insert({ topic, body, author_name: A.profile.display_name || A.user.email });
+    const row = { topic, body, author_name: A.profile.display_name || A.user.email }, t = A.noteItem === 'cur' ? A.noteTargetNow : null;
+    if (t) Object.assign(row, { kind: t.kind, item_id: t.item_id, item_title: t.item_title, snapshot: t.snapshot });
+    if (A.notePhoto) row.photo = A.notePhoto;
+    const { error } = await sb.from('notes').insert(row);
     A.busy = false;
-    if (error) { say('Не се изпрати: ' + error.message); const t = $('#acc-note-body'); if (t) t.value = body; return; }
+    if (error) { say(/column|schema cache/i.test(error.message) && (t || A.notePhoto) ? 'Базата още не е обновена за задачи и снимки. Администраторът трябва да пусне новия SQL от supabase/schema.sql в Supabase → SQL Editor. Без задача и снимка записът ще мине.' : 'Не се изпрати: ' + error.message); const tb = $('#acc-note-body'); if (tb) tb.value = body; return; }
+    A.notePhoto = ''; A.noteItem = 'none';
     clearDraft('note-body-' + (A.profile.role === 'admin' ? 'a' : A.noteMode || 'p')); await loadNotices(); say(A.noteMode === 'q' ? 'Въпросът е изпратен ✓ Администраторът ще получи известие.' : 'Изпратено ✓ Администраторът ще получи известие.', true);
   }
   async function answerNote(id, status) {
@@ -904,12 +948,12 @@
       qNew: ans.filter(n => n.topic === 'other').length, pNew: ans.filter(n => n.topic !== 'other').length,
       myAnswers: A.user && !staff ? newAnswers().length : 0, myOpen: A.user ? A.reports.filter(r => r.status === 'open' && r.author === A.user.id).length : 0 };
   };
-  window.PRAccount.go = (act, mode) => {
+  window.PRAccount.go = (act, mode, item) => {
     ret.hidden = true; A.msg = ''; A.view = 'main'; A.parent = null; A.pendingFix = null; A.pendingRole = null; draw();
     if (!dlg.open) dlg.showModal();
     if (act === 'main' || act === 'login') return;
     A.fromNav = true;
-    const b = document.createElement('button'); b.dataset.acc = act; if (mode) b.dataset.mode = mode; b.hidden = true; dlg.append(b); b.click(); b.remove();
+    const b = document.createElement('button'); b.dataset.acc = act; if (mode) b.dataset.mode = mode; if (item) b.dataset.item = '1'; b.hidden = true; dlg.append(b); b.click(); b.remove();
   };
 
   /* ---------- събития ---------- */
@@ -940,7 +984,8 @@
     if (a === 'fix-item') { A.parent = A.view; A.view = 'fix'; A.pendingFix = null; A.kind = b.dataset.kind; A.item = b.dataset.id; A.questions = null; return draw(); }
     if (a === 'students') { A.view = 'students'; A.parent = null; return draw(); }
     if (a === 'solve') { dlg.close(); document.querySelector('.tabbar [data-tab="priority"]')?.click(); return; }
-    if (a === 'notes') { A.noteMode = A.profile.role === 'admin' ? null : (b.dataset.mode || A.noteMode || 'p'); A.parent = A.view === 'queue' ? 'queue' : null; const mark = () => newNoteAnswers().forEach(n => n.answered_at && A.freshIds.add(n.id)); A.view = 'notes'; A.freshIds = new Set(); mark(); draw(); await loadNotices(); mark(); if (A.view === 'notes') draw(); return; }
+    if (a === 'notes') { A.noteMode = A.profile.role === 'admin' ? null : (b.dataset.mode || A.noteMode || 'p'); A.noteTargetNow = noteTarget(); A.noteItem = b.dataset.item ? 'cur' : (A.noteItem === 'cur' && A.noteTargetNow ? 'cur' : 'none'); A.parent = A.view === 'queue' ? 'queue' : null; const mark = () => newNoteAnswers().forEach(n => n.answered_at && A.freshIds.add(n.id)); A.view = 'notes'; A.freshIds = new Set(); mark(); draw(); await loadNotices(); mark(); if (A.view === 'notes') draw(); return; }
+    if (a === 'note-photo-x') { A.notePhoto = ''; return draw(); }
     if (a === 'note-done' || a === 'note-declined' || a === 'note-open') return answerNote(+b.dataset.id, a.slice(5));
     if (a === 'contact') { A.view = 'contact'; return draw(); }
     if (a === 'refresh-students') { A.students = null; return draw(); }
@@ -968,6 +1013,12 @@
   dlg.addEventListener('change', async ev => {
     const t = ev.target;
     if (t.id === 'acc-item' && A.kind === 'worksheet') { A.item = t.value; return draw(); }
+    if (t.id === 'acc-note-item') { A.noteItem = t.value; return draw(); }
+    if (t.id === 'acc-note-photo' && t.files && t.files[0]) {
+      const f = t.files[0]; if (!/^image\//.test(f.type)) return say('Това не е снимка.');
+      try { A.notePhoto = await readPhoto(f); A.msg = ''; } catch { return say('Снимката не може да се прочете. Опитай с JPG или PNG.'); }
+      return draw();
+    }
     if (t.dataset.accRole) {
       // Не сменяме веднага: първо въпрос „Сигурен ли си?“.
       const u = (A.roleRows || []).find(x => x.id === t.dataset.accRole); if (!u) return;
