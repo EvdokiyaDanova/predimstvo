@@ -1,4 +1,4 @@
-<!doctype html><html lang="bg"><head><title>Предимство на кръстовище</title><meta name="robots" content="noindex,nofollow"><meta charset=utf8><meta http-equiv="Cache-Control" content="no-cache"><meta name="app-version" content="20261214a"><script>/* Нова версия на сайта: ако браузърът показва старо копие, презарежда веднъж. */(()=>{const mine=document.querySelector('meta[name="app-version"]').content;const check=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===mine)return;const k='pr-reloaded-'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');location.reload();}).catch(()=>{});addEventListener('load',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});})();</script><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="bg"><head><title>Предимство на кръстовище</title><meta name="robots" content="noindex,nofollow"><meta charset=utf8><meta http-equiv="Cache-Control" content="no-cache"><meta name="app-version" content="20261214b"><script>/* Нова версия на сайта: ако браузърът показва старо копие, презарежда веднъж. */(()=>{const mine=document.querySelector('meta[name="app-version"]').content;const check=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===mine)return;const k='pr-reloaded-'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');location.reload();}).catch(()=>{});addEventListener('load',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});})();</script><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 
 
 <style>
@@ -290,7 +290,7 @@ details.why summary{font-weight:700;cursor:pointer}
   root.WORKSHEETS = W_;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="corrections.js?v=20261214a"></script>
+<script src="corrections.js?v=20261214b"></script>
 
 <script>/* SVG рисуване на кръстовище */
 (function (root) {
@@ -562,9 +562,9 @@ details.why summary{font-weight:700;cursor:pointer}
   root.Render = { render, startD, ZW, GC, signSVG, lightSVG, plateSVG, geom, P, postedSign, signPos, quadrants, signRot, squareFix, onOtherRoad, lightDist };
 })(window);
 </script>
-<script src="geometry.js?v=20261214a"></script>
-<script src="rules.js?v=20261214a"></script>
-<script src="gen.js?v=20261214a"></script>
+<script src="geometry.js?v=20261214b"></script>
+<script src="rules.js?v=20261214b"></script>
+<script src="gen.js?v=20261214b"></script>
 <script>
 document.addEventListener('click',ev=>{const b=ev.target.closest('.tabbar [data-tab]');if(!b)return;document.querySelectorAll('.tabbar [data-tab]').forEach(x=>x.setAttribute('aria-current',x===b?'page':'false'));document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!=='v-'+b.dataset.tab);});
 </script>
@@ -889,7 +889,7 @@ body.pt-focused{height:100dvh;overflow:hidden}body.pt-focused main{height:calc(1
  function openById(id){const i=bank.findIndex(x=>String(x.id)===String(id));if(i<0)return false;nav.click();reset(i);return true;}
  root.PriorityTrainer={bank,state:T,topic:()=>stepTopic(),help:()=>showHelp(),stats:()=>showStats(),progress:()=>Object.keys(T.completed).length+'/'+scoredTotal,reset,draw,open:openById,boulevard:boulevardSVG,currentId:()=>T.sc.id,currentTitle:()=>T.sc.title,snapshot:()=>{const svg=section.querySelector('#pt-scene svg');if(!svg)return '';const cs=getComputedStyle(document.body);return svg.outerHTML.replace(/var\((--[\w-]+)\)/g,(m,v)=>cs.getPropertyValue(v).trim()||'#888');}};
 })(typeof window==='undefined'?globalThis:window);
-</script><link rel="stylesheet" href="review.css?v=20261214a"><script src="theory.js?v=20261214a"></script><script src="explanations.js?v=20261214a"></script><script src="quizzes.js?v=20261214a"></script><script src="config.js?v=20261214a"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261214a"></script><script src="nav.js?v=20261214a"></script><script>
+</script><link rel="stylesheet" href="review.css?v=20261214b"><script src="theory.js?v=20261214b"></script><script src="explanations.js?v=20261214b"></script><script src="quizzes.js?v=20261214b"></script><script src="config.js?v=20261214b"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="account.js?v=20261214b"></script><script src="nav.js?v=20261214b"></script><script>
 /* ✕ за затваряне на всеки изскачащ прозорец (добавя се отново, ако съдържанието се смени). */
 (()=>{const add=d=>{if(!d.open||d.querySelector(':scope > .dlg-x,[data-th-close],[data-nav-close],[data-tour-x]'))return;const x=document.createElement('button');x.type='button';x.className='dlg-x';x.setAttribute('aria-label','Затвори');x.title='Затвори';x.textContent='✕';d.prepend(x);};
  const all=()=>document.querySelectorAll('dialog[open]').forEach(add);

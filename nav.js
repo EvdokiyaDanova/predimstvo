@@ -107,6 +107,7 @@
     let body = item(`data-theory="${esc(t.topic)}"`, '📖', 'Теория по темата', 'Правилата със схеми, които важат за ' + (t.noun === 'задача' ? 'тази стъпка' : 'този въпрос'));
     if (!staff) body += item(`data-ask="${t.kind}:${esc(t.id)}"`, '💬', 'Питай учителя за ' + (t.noun === 'задача' ? 'тази задача' : 'този въпрос'), a.user ? 'Учителят вижда ' + (t.noun === 'задача' ? 'схемата' : 'въпроса') + ' и ти отговаря тук' : 'Трябва да влезеш в профила си');
     if (staff) body += item(`data-report="${t.kind}:${esc(t.id)}"`, '✎', 'Поправи отговора', 'Смени верния отговор или подай сигнал за грешка');
+    if (a.role === 'teacher') body += item('data-nav-acc="notes" data-nav-mode-arg="q" data-nav-item="1"', '✉️', 'Пиши на администратора за ' + (t.noun === 'задача' ? 'тази задача' : 'този въпрос'), 'Въпрос с ' + (t.noun === 'задача' ? 'схемата' : 'въпроса') + ' и снимка по желание');
     if (t.kind === 'worksheet') body += item('data-nav-do="help"', '❓', 'Как се решава', 'Трите стъпки и какво значат бутоните');
     return sec('task', '📍 ' + (t.noun === 'въпрос' ? 'Този въпрос' : 'Тази задача') + ': ' + esc(t.title), 'Отнася се само за ' + (t.noun === 'въпрос' ? 'въпроса' : t.noun === 'изпит' ? 'изпита' : 'задачата') + ' на екрана.', body);
   }
@@ -183,7 +184,7 @@
     dlg.close();
     if (b.dataset.navMode && b.dataset.navMode !== tab() && window.PRQuiz?.info?.()?.exam === 'run') { window.PRQuiz.back(); return; }
     if (b.dataset.navMode) { window.__navSwitch = true; try { $('.tabbar [data-tab="' + b.dataset.navMode + '"]')?.click(); } finally { window.__navSwitch = false; } return; }
-    if (b.dataset.navAcc) return window.PRAccount?.go?.(b.dataset.navAcc, b.dataset.navModeArg);
+    if (b.dataset.navAcc) return window.PRAccount?.go?.(b.dataset.navAcc, b.dataset.navModeArg, !!b.dataset.navItem);
     const d = b.dataset.navDo;
     if (d === 'help') window.PriorityTrainer?.help?.();
     if (d === 'stats') { if (tab() === 'priority') window.PriorityTrainer?.stats?.(); else window.PRQuiz?.stats?.(); }
