@@ -1,0 +1,31 @@
+# Държи безплатната база в Supabase будна: без ползване около 7 дни тя се спира сама.
+# Чете един ред от поправките, които и без това се виждат от всеки на сайта.
+# Ключът е публичният от сайта, не е тайна. При провал GitHub праща имейл.
+name: Будна база
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  actions: write # само за последната стъпка
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Заявка към базата
+        run: |
+          js=$(curl -fsS --retry 3 https://evdokiyadanova.github.io/predimstvo/config.js)
+          url=$(printf '%s' "$js" | grep -oE 'https://[a-z0-9]+\.supabase\.co' | head -1)
+          key=$(printf '%s' "$js" | grep -oE 'sb_publishable_[A-Za-z0-9_-]+' | head -1 | sed -E 's/.*"([^"]+)"$/\1/')
+          for i in 1 2 3 4; do
+            code=$(curl -sS -m 40 -o /dev/null -w '%{http_code}' "$url/rest/v1/corrections?select=id&limit=1" -H "apikey: $key" || true)
+            if [ "$code" = 200 ]; then echo "Базата е будна."; exit 0; fi
+            echo "Опит $i: код $code"; sleep 45
+          done
+          echo "::error::Базата не отговаря. Отвори supabase.com/dashboard, проект predimstvo, и натисни Restore project."; exit 1
+      - name: Да не се изключи графикът (GitHub го спира след 60 дни без промени)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/budna-baza.yml/enable"
